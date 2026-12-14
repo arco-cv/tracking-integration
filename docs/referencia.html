@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Referência da API de Rastreamento Arco</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/swagger-ui-dist@5.36.0/swagger-ui.css"
+        integrity="sha384-z/AtSaOHGn5MJ5auAHXUypohywlIWLBZo1jeGmhdpVIbCnFhxAH92cwdV41oyINc" crossorigin="anonymous">
+  <link rel="preload" href="https://cdn.openai.com/common/fonts/openai-sans/v2/OpenAISans-Regular.woff2" as="font" type="font/woff2" crossorigin="">
+<style>
+    body { margin: 0; color: var(--text); background: var(--surface); font-family: var(--font-text); }
+    header { background: var(--surface); border-bottom: 1px solid var(--line); }
+    nav, .reference-intro { max-width: 1080px; margin: 0 auto; padding: 16px 24px; }
+    nav { display: flex; gap: 10px 22px; flex-wrap: wrap; }
+    a { color: var(--accent); }
+    nav a { color: var(--accent); font-weight: 500; text-underline-offset: .2em; }
+    .reference-intro p { color: var(--body-text); line-height: 1.6; max-width: 72ch; margin: 0 0 16px; }
+    .reference-intro .reference-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+    #swagger-ui { max-width: 1128px; margin: 0 auto 40px; }
+    .swagger-ui :is(.info .title, .opblock-summary-description, .opblock-section-header h4, .renderedMarkdown p) {
+      font-family: var(--font-text);
+    }
+    .swagger-ui .info .title { font-size: 1.875rem; font-weight: 600; letter-spacing: -.025em; }
+    .swagger-ui :is(code, pre, .opblock-summary-path) { font-family: var(--font-code); }
+  </style>
+<link rel="stylesheet" href="aparencia.css">
+</head>
+<body>
+  <header>
+    <nav aria-label="Navegação da documentação">
+      <a href="index.html#inicio-rapido">Início rápido</a>
+      <a href="index.html#codigos">Códigos PROCEDA/OCOREN</a>
+      <a href="index.html#respostas">Respostas e erros</a>
+      <a href="index.html#suporte">Suporte</a>
+    </nav>
+  </header>
+  <main aria-label="Referência da API">
+    <div class="reference-intro">
+      <p>Consulte os campos e as respostas da API abaixo. Para testar um envio, use o cURL ou importe o OpenAPI no Postman ou no Insomnia.</p>
+      <div class="reference-actions">
+        <a class="material-button material-button-outlined" href="index.html#exemplo">Ver exemplo cURL</a>
+        <a class="material-button material-button-outlined" href="openapi.yaml" download>Baixar OpenAPI</a>
+      </div>
+    </div>
+    <div id="swagger-ui">
+      <p class="reference-intro" role="status">Se a referência não carregar, consulte o <a href="openapi.yaml">arquivo OpenAPI</a>.</p>
+    </div>
+  </main>
+  <script src="https://cdn.jsdelivr.net/npm/swagger-ui-dist@5.36.0/swagger-ui-bundle.js"
+          integrity="sha384-fUpRgC19yPykTqzdrUbdAg8NTiu16NEKf9U12J+IJWCg8/1mEI8f2+PEIz60Wyd+" crossorigin="anonymous"></script>
+  <script>
+    const colorScheme = window.matchMedia('(prefers-color-scheme: dark)');
+    function updateSwaggerTheme() {
+      document.documentElement.classList.toggle('dark-mode', colorScheme.matches);
+    }
+    updateSwaggerTheme();
+    colorScheme.addEventListener('change', updateSwaggerTheme);
+
+    if (typeof SwaggerUIBundle === 'function') {
+      SwaggerUIBundle({
+        url: 'openapi.yaml',
+        dom_id: '#swagger-ui',
+        deepLinking: true,
+        docExpansion: 'full',
+        supportedSubmitMethods: [],
+        validatorUrl: null,
+        persistAuthorization: false
+      });
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,166 @@
+openapi: 3.0.3
+info:
+  title: API de Rastreamento Arco — Ocorrências de Transporte
+  version: 2.1.0
+  description: |
+    Recebe ocorrências de rastreamento enviadas por transportadoras (padrão PROCEDA/OCOREN).
+    O processamento é assíncrono: `202` confirma o recebimento.
+servers:
+  - url: https://supply-api-gw.stage.arcocv.co
+    description: Stage (homologação)
+  - url: https://tracking.arcoeducacao.com.br
+    description: Produção
+security:
+  - ApiKeyAuth: []
+paths:
+  /v2/tracking/events:
+    post:
+      summary: Envia as ocorrências de uma Nota Fiscal
+      operationId: postTrackingEvents
+      description: |
+        Envie uma Nota Fiscal por requisição, com o status atual e o histórico de ocorrências.
+        Use a chave de homologação no cabeçalho `x-api-key` ao testar em stage.
+        Envie códigos PROCEDA/OCOREN. A Arco faz a conversão interna.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TrackingRequest'
+            examples:
+              chegadaAoDestino:
+                summary: Chegada à filial de destino
+                value:
+                  data_geracao_evento: '2025-09-19T12:34:56-03:00'
+                  transportadora: TRANSPORTADORA EXEMPLO LTDA
+                  cnpj_transportadora: '12345678000190'
+                  nota_fiscal: '123456'
+                  emissao_conhecimento: '2025-09-15T10:20:30-03:00'
+                  remetente: { nome: REMETENTE EXEMPLO, cnpj: '98765432000100' }
+                  previsao_de_entrega: '2025-09-19T18:00:00-03:00'
+                  data_de_entrega: null
+                  status: CHEGADA NA CIDADE OU FILIAL DE DESTINO
+                  codigo_status: '98'
+                  events:
+                    - { data_hora: '2025-09-15T14:00:00-03:00', codigo: '00', descricao_codigo: Processo de Transporte já Iniciado, descricao: Mercadoria coletada no remetente }
+                    - { data_hora: '2025-09-18T08:15:00-03:00', codigo: '98', descricao_codigo: Chegada na cidade ou filial de destino, descricao: Mercadoria chegou à filial de destino }
+      responses:
+        '202':
+          description: Accepted — recebido; será processado de forma assíncrona.
+          headers:
+            X-Transaction-ID:
+              description: Identificador para rastrear o recebimento.
+              schema: { type: string }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message: { type: string }
+        '401':
+          description: Unauthorized — chave de API ausente ou inválida.
+        '403':
+          description: Acesso recusado pelo gateway. Confira a rota e o acesso ao ambiente.
+        '422':
+          description: Unprocessable Entity — campo obrigatório ausente ou valor inválido.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationError'
+        '500':
+          description: Internal Server Error — falha inesperada durante a recepção.
+        '503':
+          description: Endpoint temporariamente indisponível.
+components:
+  securitySchemes:
+    ApiKeyAuth:
+      type: apiKey
+      in: header
+      name: x-api-key
+  schemas:
+    ValidationError:
+      type: object
+      required: [message, documentation, errors]
+      properties:
+        message: { type: string, example: Erro de validação }
+        documentation: { type: string, format: uri }
+        errors:
+          type: array
+          items:
+            type: object
+            required: [loc, type, msg]
+            properties:
+              loc:
+                type: array
+                items:
+                  oneOf:
+                    - { type: string }
+                    - { type: integer }
+              type: { type: string }
+              msg: { type: string }
+              input: {}
+    Codigo:
+      type: string
+      pattern: '^[0-9]{2}$'
+      description: Código PROCEDA/OCOREN (00–99), string de 2 dígitos.
+      example: '01'
+    DateTimeTZ:
+      type: string
+      format: date-time
+      pattern: '^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(Z|[+-]\d{2}:\d{2})$'
+      description: ISO 8601 com fuso explícito (`Z` ou `±HH:MM`). Valores sem fuso são rejeitados.
+      example: '2025-09-19T12:34:56-03:00'
+    Cnpj:
+      type: string
+      pattern: '^[0-9]{14}$'
+      description: 14 dígitos, somente números.
+      example: '12345678000190'
+    TrackingRequest:
+      type: object
+      required: [data_geracao_evento, transportadora, cnpj_transportadora, nota_fiscal, emissao_conhecimento, remetente, status, codigo_status, events]
+      properties:
+        data_geracao_evento:
+          description: Data e hora em que a transportadora gerou a mensagem.
+          allOf: [{ $ref: '#/components/schemas/DateTimeTZ' }]
+        transportadora: { type: string, description: Nome da transportadora, example: TRANSPORTADORA EXEMPLO LTDA }
+        cnpj_transportadora: { $ref: '#/components/schemas/Cnpj' }
+        nota_fiscal: { type: string, description: Número da Nota Fiscal como texto. O ST normaliza zeros à esquerda na busca., example: '123456' }
+        emissao_conhecimento:
+          description: Data e hora de emissão do CT-e.
+          allOf: [{ $ref: '#/components/schemas/DateTimeTZ' }]
+        remetente:
+          type: object
+          description: Dados cadastrados do remetente da Nota Fiscal.
+          required: [nome, cnpj]
+          properties:
+            nome: { type: string, example: REMETENTE EXEMPLO }
+            cnpj: { $ref: '#/components/schemas/Cnpj' }
+        previsao_de_entrega:
+          type: string
+          format: date-time
+          pattern: '^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(Z|[+-]\d{2}:\d{2})$'
+          nullable: true
+          description: Data e hora estimada da entrega.
+        data_de_entrega:
+          type: string
+          format: date-time
+          pattern: '^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(Z|[+-]\d{2}:\d{2})$'
+          nullable: true
+          description: Somente quando a entrega for concluída.
+        status: { type: string, description: Descrição legível do status atual da NF, example: CHEGADA NA CIDADE OU FILIAL DE DESTINO }
+        codigo_status: { $ref: '#/components/schemas/Codigo' }
+        events:
+          type: array
+          minItems: 1
+          description: Histórico de ocorrências da NF desde a coleta até o status atual.
+          items:
+            type: object
+            required: [data_hora, codigo, descricao]
+            properties:
+              data_hora:
+                description: Data e hora em que o evento ocorreu.
+                allOf: [{ $ref: '#/components/schemas/DateTimeTZ' }]
+              codigo: { $ref: '#/components/schemas/Codigo' }
+              descricao_codigo: { type: string, nullable: true, description: Rótulo textual do código (opcional). }
+              descricao: { type: string, description: Descrição legível da ocorrência }

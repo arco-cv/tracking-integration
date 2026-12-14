@@ -1,29 +1,46 @@
+# API de Rastreamento Arco — Guia de Integração para Transportadoras (v2)
 
-# Documentação Técnica Tracking
-> O Objetivo deste documento é ajudar tecnicamente as transportadoras na integração de envio de ocorrência de transportes para Arco.
+Documentação técnica para transportadoras enviarem **ocorrências de transporte** (padrão PROCEDA/OCOREN) para a Arco.
 
-### Especificação técnica (Payload):
-[https://arco-cv.github.io/tracking-integration](https://arco-cv.github.io/tracking-integration/)
+📘 **Guia completo:** https://arco-cv.github.io/tracking-integration/
 
-###  URL do ambiente de teste
-[http://supply-api-gw.stage.arcocv.co/v2/tracking/events](http://supply-api-gw.stage.arcocv.co/v2/tracking/events)
+[Referência da API (Swagger UI)](https://arco-cv.github.io/tracking-integration/referencia.html)
 
-### URL do ambiente de produção
-[https://tracking.arcoeducacao.com.br/v2/tracking/events](https://tracking.arcoeducacao.com.br/v2/tracking/events)
+## Resumo da integração
 
-### ⚠️ Aviso de Deprecação
-O endpoint `/v1/tracking/events` está depreciado. Utilize `/v2/tracking/events`. Integrações existentes em v1 continuam funcionando, mas novas devem usar v2.
+| Item | Valor |
+|---|---|
+| Método / rota | `POST /v2/tracking/events` |
+| Autenticação | Header `x-api-key` |
+| Formato | JSON (UTF-8), `Content-Type: application/json` |
+| Datas | ISO 8601 com `Z` ou offset (`±HH:MM`) |
+| Códigos | PROCEDA/OCOREN `00`–`99`, string de 2 dígitos |
+| Processamento | Assíncrono — `202 Accepted` confirma o recebimento |
 
-### Erros Esperados
-TODO
+### Ambientes
 
-### Chave de Acesso `x-api-key`
-Enviar e-mail solicitando a chave de acesso para geovaneprovin@arcoeducacao.com.br e especificar o ambiente `testes ou produção`
+| Ambiente | URL |
+|---|---|
+| Stage (homologação) | `https://supply-api-gw.stage.arcocv.co/v2/tracking/events` |
+| Produção | `https://tracking.arcoeducacao.com.br/v2/tracking/events` |
 
-### Exemplos de Códigos
-- [Node.js](nodejs/)
-- [Python](python/)
-- [PHP](php/)
+> Esta documentação cobre **somente a API v2**. Use exclusivamente os códigos PROCEDA/OCOREN de [docs/ocoren_code_status.csv](docs/ocoren_code_status.csv).
 
-### Códigos PROCEDA/OCOREN
-A v2 utiliza o padrão de mercado brasileiro **PROCEDA/OCOREN** (códigos 00–99) para eventos logísticos. A tabela completa de códigos está na [documentação técnica](https://arco-cv.github.io/tracking-integration).
+## Início rápido
+
+1. Solicite a chave de homologação ao seu contato de onboarding da Arco e obtenha uma NF de teste com transportadora e remetente cadastrados.
+2. Execute o [exemplo cURL do guia](https://arco-cv.github.io/tracking-integration/#exemplo) ou um dos exemplos deste repositório.
+3. Confirme o retorno `202`. Ele indica que a mensagem foi recebida para processamento assíncrono. Para outros retornos, consulte [Respostas e tratamento de erros](https://arco-cv.github.io/tracking-integration/#respostas).
+
+Guarde a chave em cofre de segredos e injete-a no processo que realiza os envios.
+
+## Conteúdo do repositório
+
+| Caminho | Descrição |
+|---|---|
+| [`docs/index.html`](docs/index.html) | Guia publicado no GitHub Pages |
+| [`docs/referencia.html`](docs/referencia.html) | Referência navegável gerada do OpenAPI |
+| [`docs/openapi.yaml`](docs/openapi.yaml) | Especificação OpenAPI 3.0 |
+| [`docs/ocoren_code_status.csv`](docs/ocoren_code_status.csv) | Tabela de códigos PROCEDA/OCOREN |
+| [`nodejs/`](nodejs/) · [`python/`](python/) · [`php/`](php/) | Exemplos de integração |
+| [`CHANGELOG.md`](CHANGELOG.md) | Histórico de alterações |

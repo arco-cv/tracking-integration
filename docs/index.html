@@ -1,1104 +1,556 @@
 <!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Tracking API</title>
-    <style>
-      * {
-        box-sizing: border-box;
-        margin: 0;
-        padding: 0;
-      }
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>API de Rastreamento Arco — Guia de Integração para Transportadoras (v2)</title>
+<meta name="description" content="Guia técnico para transportadoras enviarem ocorrências de transporte (PROCEDA/OCOREN) para a Arco via API v2." />
+<link rel="preload" href="https://cdn.openai.com/common/fonts/openai-sans/v2/OpenAISans-Regular.woff2" as="font" type="font/woff2" crossorigin="">
+<style>
+:root {
+  --mono: var(--font-code);
+}
+* { box-sizing: border-box; }
+body { margin: 0; font: 400 16px/1.6 var(--font-text); letter-spacing: -.01em; color: var(--text); background: var(--surface); }
+h1, h2, h3, p, ol, ul { margin: 0; }
+.skip-link { position: absolute; top: 8px; left: 8px; z-index: 2; transform: translateY(calc(-100% - 12px)); background: var(--surface); padding: 10px 14px; border-radius: 6px; }
+.skip-link:focus { transform: none; }
+a { color: var(--accent); text-underline-offset: .2em; }
+a:focus-visible, button:focus-visible, select:focus-visible, summary:focus-visible, pre:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+[id] { scroll-margin-top: 24px; }
+.topbar { background: var(--surface); border-bottom: 1px solid var(--line); }
+.topbar-inner { max-width: 1400px; margin: auto; min-height: 66px; padding: 12px 36px; display: flex; align-items: center; justify-content: space-between; gap: 18px; }
+.topbar a { text-decoration: none; color: var(--text); }
+.topbar a:hover { color: var(--accent); }
+.topbar nav, .brand { display: flex; align-items: center; flex-wrap: wrap; gap: 16px; }
+.topbar nav { font-size: .875rem; font-weight: 600; }
+.topbar nav a { display: inline-flex; min-height: 44px; align-items: center; padding: 0 8px; }
+.brand .brand-name { color: var(--brand); font-size: 1.32rem; line-height: 1.1; font-weight: 750; letter-spacing: -.05em; }
+.brand span+span { border-left: 1px solid var(--line); padding-left: 16px; font-size: .875rem; }
+.layout { max-width: 1400px; margin: 0 auto; padding: 0 36px; display: grid; grid-template-columns: 205px minmax(0,1fr); gap: 0 44px; align-items: start; }
+.toc { position: sticky; top: 0; padding: 38px 20px 24px 0; border-right: 1px solid var(--line); }
+.toc ul { list-style: none; padding: 0; display: grid; gap: 3px; }
+.toc a { display: flex; align-items: center; min-height: 40px; padding: 7px 10px; border-radius: 6px; color: var(--muted); font-size: .875rem; text-decoration: none; }
+.toc a:hover { color: var(--accent); background: var(--accent-soft); }
+.content { min-width: 0; padding: 44px 0 8px; display: grid; grid-template-columns: minmax(0,1fr); }
+.hero { display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 7fr); gap: clamp(24px, 4vw, 52px); align-items: start; padding-bottom: 40px; }
+.version { font-size: .8125rem; color: var(--accent); font-weight: 600; }
+.hero h1 { margin: 10px 0 14px; font-size: clamp(1.875rem, 3vw, 2.5rem); font-weight: 600; line-height: 1.18; letter-spacing: -.035em; text-wrap: balance; }
+.hero-intro > p:not(.version) { max-width: 38ch; font-size: 1.0625rem; color: var(--body-text); }
+.actions { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 12px; margin-top: 20px; font-size: .875rem; }
+.example-card { min-width: 0; background: var(--subtle); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.example-title { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 12px 16px; background: var(--surface); border-bottom: 1px solid var(--line); }
+.example-title span, .method { border-radius: 5px; padding: 2px 6px; background: var(--success-surface); color: var(--success-text); font: 600 .75rem/1.4 var(--mono); }
+.example-title code { padding: 0; background: none; }
+.example-controls:not([hidden]) { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 10px 16px 0; font-size: .8125rem; }
+.example-controls label { color: var(--muted); }
+.example-controls select { font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--interactive-border); min-height: 44px; padding: 4px 14px; border-radius: 999px; }
+.example-controls button { margin-left: auto; cursor: pointer; }
+#copy-status { flex-basis: 100%; color: var(--muted); }
+#copy-status:empty { display: none; }
+.example-card pre { margin: 0; padding: 14px 16px; background: transparent; color: var(--body-text); border: 0; border-radius: 0; max-height: 14rem; }
+.example-card > a { display: block; background: var(--surface); border-top: 1px solid var(--line); padding: 12px 16px; font-size: .875rem; }
+.card { min-width: 0; border-top: 1px solid var(--line); padding: 32px 0; color: var(--body-text); }
+.card h2 { color: var(--text); font-size: 1.5rem; line-height: 1.35; font-weight: 600; letter-spacing: -.025em; margin-bottom: 14px; }
+.card h3 { color: var(--text); font-size: 1.0625rem; font-weight: 600; margin: 18px 0 8px; }
+.card p { max-width: 72ch; margin-bottom: 12px; }
+.card :is(ul, ol):not(.steps) { max-width: 78ch; }
+.card ul, .card ol { padding-left: 23px; margin-bottom: 10px; }
+.card li+li { margin-top: 5px; }
+.card .steps > li+li { margin-top: 24px; }
+.steps h3 { margin: 0 0 6px; }
+.steps li::marker { color: var(--accent); font-weight: 600; }
+.note { background: var(--accent-soft); border-left: 3px solid var(--brand); margin: 16px 0; padding: 12px 16px; border-radius: 0 6px 6px 0; }
+.warn { background: var(--warn-surface); border-color: #ab7620; }
+.danger { background: var(--danger-surface); border-color: #a53b37; }
+.endpoint-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.url { font-family: var(--mono); }
+.env-tag { font-size: .78rem; font-weight: 600; }
+.env-tag.stage { color: var(--muted); }
+.env-tag.prod { color: var(--muted); }
+table { width: 100%; border-collapse: collapse; font-size: .875rem; margin: 8px 0 12px; }
+th, td { padding: 11px 12px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+th { color: var(--text); background: var(--subtle); font-size: .875rem; font-weight: 600; }
+.tbl-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; margin: 12px 0 16px; }
+.tbl-wrap table { margin: 0; }
+.tbl-wrap tbody tr:last-child td { border-bottom: 0; }
+.tbl-wrap tbody tr:hover { background: var(--subtle); }
+pre, code { font-family: var(--mono); }
+code { font-size: .875em; background: var(--code-inline); padding: 1px 4px; border-radius: 4px; }
+pre { background: var(--subtle); border: 1px solid var(--line); padding: 14px 16px; border-radius: 8px; font-size: .875rem; line-height: 1.55; overflow: auto; margin: 8px 0 14px; }
+pre code { background: none; padding: 0; font-size: inherit; }
+.language-example, .payload-example { margin: 0 0 12px; padding: 0 14px; border: 1px solid var(--line); border-radius: 8px; }
+.language-example p { margin-top: 8px; }
+.card summary { cursor: pointer; font-weight: 600; color: var(--text); }
+.language-example summary, .payload-example summary { padding-block: 11px; }
+.payload-example pre { max-height: 16rem; }
+footer { text-align: center; color: var(--muted); font-size: .8125rem; padding: 14px 20px 38px; }
+@media (max-width: 1000px) {
+  .layout { grid-template-columns: minmax(0,1fr); padding: 0 24px; }
+  .topbar-inner { padding-inline: 24px; }
+  .toc { position: static; min-height: 0; padding: 10px 0; border-right: 0; border-bottom: 1px solid var(--line); }
+  .toc ul { display: flex; flex-wrap: wrap; }
+  .content { padding-top: 30px; }
+}
+@media (max-width: 680px) {
+  .layout, .topbar-inner { padding-inline: 18px; }
+  .topbar-inner { flex-wrap: wrap; gap: 10px; }
+  .hero { grid-template-columns: minmax(0,1fr); gap: 22px; padding-bottom: 28px; }
+  .card { padding-block: 24px; }
+  .hero .actions { align-items: stretch; }
+  .toc a { min-height: 36px; }
+}
+</style>
+<link rel="stylesheet" href="aparencia.css">
+</head>
+<body>
+<a class="skip-link" href="#conteudo">Pular para o conteúdo</a>
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="#topo"><span class="brand-name">Arco</span><span>Documentação do ST</span></a>
+    <nav aria-label="Links principais">
+      <a href="referencia.html">Referência da API</a>
+      <a href="openapi.yaml" download>OpenAPI</a>
+    </nav>
+  </div>
+</header>
+<main class="layout" id="topo">
+<nav class="toc" aria-label="Navegação da documentação">
+  <ul>
+    <li><a href="#inicio-rapido">Início rápido</a></li>
+    <li><a href="referencia.html">Referência da API</a></li>
+    <li><a href="#ambientes">Ambientes</a></li>
+    <li><a href="#respostas">Respostas e erros</a></li>
+    <li><a href="#codigos">Códigos PROCEDA/OCOREN</a></li>
+    <li><a href="#codigo-exemplo">Exemplos de código</a></li>
+    <li><a href="#suporte">Suporte</a></li>
+  </ul>
+</nav>
+<div class="content" id="conteudo" tabindex="-1">
+<section class="hero" aria-labelledby="page-title">
+  <div class="hero-intro">
+    <p class="version">API v2 · Guia 2.1.0</p>
+    <h1 id="page-title">API de Rastreamento Arco</h1>
+    <p>Integre sua transportadora e envie ocorrências de transporte no padrão PROCEDA/OCOREN.</p>
+    <div class="actions">
+      <a class="material-button material-button-filled" href="#inicio-rapido">Começar em stage</a>
+      <a class="material-button material-button-outlined" href="referencia.html">Consultar referência</a>
+    </div>
+  </div>
+  <aside class="example-card" aria-label="Exemplo de requisição">
+    <div class="example-title"><span>POST</span> <code>/v2/tracking/events</code></div>
+    <div class="example-controls" hidden>
+      <label for="example-language">Linguagem</label>
+      <select id="example-language">
+        <option value="curl">cURL</option>
+        <option value="node">Node.js</option>
+        <option value="python">Python</option>
+        <option value="php">PHP</option>
+      </select>
+      <button class="material-button material-button-outlined" type="button" id="copy-example">Copiar</button>
+      <span id="copy-status" role="status"></span>
+    </div>
+    <pre id="preview" tabindex="0" aria-label="Código do exemplo selecionado"><code id="example-content">A requisição envia o histórico de uma NF.
+Stage · JSON · x-api-key</code></pre>
+    <a id="example-link" href="#exemplo">Configurar o envio</a>
+  </aside>
+</section>
 
-      body {
-        font-family: "Segoe UI", system-ui, sans-serif;
-        background: #f4f6f9;
-        color: #1e293b;
-        line-height: 1.6;
-      }
-
-      header {
-        background: #1e40af;
-        color: white;
-        padding: 32px 40px;
-      }
-      header h1 {
-        font-size: 1.6rem;
-        font-weight: 700;
-      }
-      header p {
-        margin-top: 6px;
-        opacity: 0.85;
-        font-size: 0.95rem;
-      }
-
-      .badge {
-        display: inline-block;
-        background: #22c55e;
-        color: white;
-        font-size: 0.72rem;
-        font-weight: 700;
-        padding: 3px 9px;
-        border-radius: 4px;
-        letter-spacing: 0.05em;
-        vertical-align: middle;
-        margin-right: 8px;
-      }
-
-      .container {
-        max-width: 900px;
-        margin: 40px auto;
-        padding: 0 20px;
-        display: flex;
-        flex-direction: column;
-        gap: 24px;
-      }
-
-      .card {
-        background: white;
-        border-radius: 10px;
-        padding: 28px 32px;
-        box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
-      }
-
-      .card h2 {
-        font-size: 1rem;
-        font-weight: 700;
-        color: #1e40af;
-        text-transform: uppercase;
-        letter-spacing: 0.06em;
-        margin-bottom: 16px;
-        padding-bottom: 10px;
-        border-bottom: 2px solid #e2e8f0;
-      }
-
-      .endpoint-row {
-        display: flex;
-        align-items: center;
-        gap: 12px;
-        flex-wrap: wrap;
-      }
-
-      .method {
-        background: #16a34a;
-        color: white;
-        font-weight: 700;
-        font-size: 0.8rem;
-        padding: 4px 12px;
-        border-radius: 5px;
-        letter-spacing: 0.04em;
-      }
-
-      .url {
-        font-family: "Courier New", monospace;
-        font-size: 0.95rem;
-        color: #1e293b;
-        background: #f1f5f9;
-        padding: 6px 14px;
-        border-radius: 6px;
-        border: 1px solid #e2e8f0;
-      }
-
-      .envs {
-        display: flex;
-        gap: 10px;
-        flex-wrap: wrap;
-        margin-top: 14px;
-      }
-
-      .env-tag {
-        font-size: 0.78rem;
-        font-weight: 600;
-        padding: 4px 12px;
-        border-radius: 20px;
-        border: 1.5px solid;
-      }
-      .env-tag.qa {
-        color: #d97706;
-        border-color: #d97706;
-        background: #fffbeb;
-      }
-      .env-tag.stage {
-        color: #7c3aed;
-        border-color: #7c3aed;
-        background: #f5f3ff;
-      }
-      .env-tag.prod {
-        color: #dc2626;
-        border-color: #dc2626;
-        background: #fef2f2;
-      }
-
-      table {
-        width: 100%;
-        border-collapse: collapse;
-        font-size: 0.9rem;
-      }
-      th {
-        text-align: left;
-        background: #f8fafc;
-        padding: 10px 14px;
-        font-size: 0.78rem;
-        font-weight: 700;
-        color: #64748b;
-        text-transform: uppercase;
-        letter-spacing: 0.05em;
-        border-bottom: 2px solid #e2e8f0;
-      }
-      td {
-        padding: 10px 14px;
-        border-bottom: 1px solid #f1f5f9;
-        vertical-align: top;
-      }
-      tr:last-child td {
-        border-bottom: none;
-      }
-
-      .field-name {
-        font-family: "Courier New", monospace;
-        font-size: 0.85rem;
-        font-weight: 600;
-        color: #1e40af;
-      }
-
-      .required {
-        display: inline-block;
-        background: #fee2e2;
-        color: #dc2626;
-        font-size: 0.68rem;
-        font-weight: 700;
-        padding: 1px 6px;
-        border-radius: 3px;
-        margin-left: 6px;
-        vertical-align: middle;
-      }
-
-      .type {
-        color: #7c3aed;
-        font-family: monospace;
-        font-size: 0.82rem;
-      }
-
-      pre {
-        background: #0f172a;
-        color: #e2e8f0;
-        padding: 20px 24px;
-        border-radius: 8px;
-        font-size: 0.84rem;
-        overflow-x: auto;
-        line-height: 1.6;
-      }
-
-      .key {
-        color: #93c5fd;
-      }
-      .str {
-        color: #86efac;
-      }
-      .num {
-        color: #fcd34d;
-      }
-      .bool {
-        color: #f9a8d4;
-      }
-      .null {
-        color: #94a3b8;
-      }
-
-      .responses {
-        display: flex;
-        flex-direction: column;
-        gap: 10px;
-      }
-
-      .response-item {
-        display: flex;
-        align-items: flex-start;
-        gap: 12px;
-        padding: 12px 16px;
-        border-radius: 8px;
-        border-left: 4px solid;
-      }
-      .response-item.success {
-        background: #f0fdf4;
-        border-color: #22c55e;
-      }
-      .response-item.client {
-        background: #fffbeb;
-        border-color: #f59e0b;
-      }
-      .response-item.auth {
-        background: #fef2f2;
-        border-color: #ef4444;
-      }
-      .response-item.server {
-        background: #f8f8f8;
-        border-color: #94a3b8;
-      }
-
-      .status-code {
-        font-weight: 800;
-        font-size: 1rem;
-        min-width: 40px;
-      }
-      .response-item.success .status-code {
-        color: #16a34a;
-      }
-      .response-item.client .status-code {
-        color: #d97706;
-      }
-      .response-item.auth .status-code {
-        color: #dc2626;
-      }
-      .response-item.server .status-code {
-        color: #64748b;
-      }
-
-      .response-desc {
-        font-size: 0.88rem;
-        color: #475569;
-      }
-
-      .auth-box {
-        background: #eff6ff;
-        border: 1px solid #bfdbfe;
-        border-radius: 8px;
-        padding: 14px 18px;
-        font-size: 0.88rem;
-        color: #1e40af;
-      }
-      .auth-box strong {
-        display: block;
-        margin-bottom: 4px;
-      }
-
-      .warning {
-        background: #fffbeb;
-        border: 1px solid #fbbf24;
-        border-radius: 8px;
-        padding: 16px 18px;
-        font-size: 0.88rem;
-        color: #92400e;
-      }
-      .warning strong {
-        display: block;
-        margin-bottom: 4px;
-      }
-
-      .nested-label {
-        font-size: 0.75rem;
-        font-weight: 700;
-        color: #94a3b8;
-        text-transform: uppercase;
-        letter-spacing: 0.05em;
-        padding: 8px 14px;
-        background: #f8fafc;
-      }
-
-      footer {
-        text-align: center;
-        padding: 32px;
-        color: #94a3b8;
-        font-size: 0.82rem;
-      }
-    </style>
-  </head>
-  <body>
-    <header>
-      <p style="font-size: 0.8rem; opacity: 0.7; margin-bottom: 8px">
-        API de Rastreamento — v2.0.0
-      </p>
-      <h1><span class="badge">POST</span> Tracking Events</h1>
-      <p>
-        Endpoint para transportadoras enviarem suass ocorrências de rastreamento
-        para a Arco.
-      </p>
-    </header>
-
-    <div class="container">
-      <!-- Deprecation Warning -->
-      <div class="card warning">
-        <strong>⚠️ Aviso de Deprecação</strong>
-        O endpoint <code>/v1/tracking/events</code> está depreciado. Utilize
-        <code>/v2/tracking/events</code>. Integrações existentes em v1 continuam
-        funcionando, mas novas devem usar v2.
-      </div>
-
-      <!-- Endpoint -->
-      <div class="card">
-        <h2>Endpoint</h2>
-        <div class="endpoint-row">
-          <span class="method">POST</span>
-          <span class="url">/v2/tracking/events</span>
-        </div>
-        <div class="envs">
-          <span class="env-tag qa">QA — supply-api-gw.qa.arcocv.co</span>
-          <span class="env-tag stage"
-            >STAGE — supply-api-gw.stage.arcocv.co</span
-          >
-          <span class="env-tag prod">PROD — tracking.arcoeducacao.com.br</span>
-        </div>
-      </div>
-
-      <!-- Auth -->
-      <div class="card">
-        <h2>Autenticação</h2>
-        <div class="auth-box">
-          <strong>🔑 Chave de API obrigatória</strong>
-          Envie sua chave via header: <code>x-api-key: &lt;api_key&gt;</code>
-        </div>
-      </div>
-
-      <!-- Request Body -->
-      <div class="card">
-        <h2>
-          Body da Requisição
-          <span
-            style="
-              font-weight: 400;
-              color: #94a3b8;
-              font-size: 0.8rem;
-              text-transform: none;
-              letter-spacing: 0;
-            "
-            >application/json</span
-          >
-        </h2>
-        <p style="font-size: 0.88rem; color: #475569; margin-bottom: 16px">
-          Todos os campos de data/hora devem estar em ISO 8601 com uma zona
-          horária explícita: sufixo UTC <code>Z</code> (ex:
-          <code>2024-09-19T15:34:56Z</code>) ou offset <code>±HH:MM</code> (ex:
-          <code>2024-09-19T12:34:56-03:00</code>). Valores sem <code>Z</code> ou
-          offset serão rejeitados pela API.
-        </p>
-
-        <table>
-          <thead>
-            <tr>
-              <th>Campo</th>
-              <th>Tipo</th>
-              <th>Descrição</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td>
-                <span class="field-name">data_geracao_evento</span
-                ><span class="required">obrigatório</span>
-              </td>
-              <td><span class="type">string</span></td>
-              <td>
-                Data e hora de geração do evento em formato ISO 8601 (deve
-                incluir <code>Z</code> ou offset).<br /><small
-                  style="color: #94a3b8"
-                  >ex: <code>2024-09-19T12:34:56-03:00</code></small
-                >
-              </td>
-            </tr>
-            <tr>
-              <td>
-                <span class="field-name">transportadora</span
-                ><span class="required">obrigatório</span>
-              </td>
-              <td><span class="type">string</span></td>
-              <td>
-                Nome da transportadora.<br /><small style="color: #94a3b8"
-                  >ex: <code>NOME_TRANSPORTADORA</code></small
-                >
-              </td>
-            </tr>
-            <tr>
-              <td>
-                <span class="field-name">cnpj_transportadora</span
-                ><span class="required">obrigatório</span>
-              </td>
-              <td><span class="type">string</span></td>
-              <td>
-                CNPJ da transportadora (14 dígitos, somente números).<br /><small
-                  style="color: #94a3b8"
-                  >ex: <code>12345678901234</code></small
-                >
-              </td>
-            </tr>
-            <tr>
-              <td>
-                <span class="field-name">nota_fiscal</span
-                ><span class="required">obrigatório</span>
-              </td>
-              <td><span class="type">string</span></td>
-              <td>
-                Número da Nota Fiscal relacionada ao envio.<br /><small
-                  style="color: #94a3b8"
-                  >ex: <code>123456</code></small
-                >
-              </td>
-            </tr>
-            <tr>
-              <td>
-                <span class="field-name">emissao_conhecimento</span
-                ><span class="required">obrigatório</span>
-              </td>
-              <td><span class="type">string</span></td>
-              <td>
-                Data de emissão do Conhecimento de Transporte em ISO 8601 (deve
-                incluir <code>Z</code> ou offset).<br /><small
-                  style="color: #94a3b8"
-                  >ex: <code>2024-09-18T10:20:30-03:00</code></small
-                >
-              </td>
-            </tr>
-            <tr>
-              <td>
-                <span class="field-name">remetente</span
-                ><span class="required">obrigatório</span>
-              </td>
-              <td><span class="type">object</span></td>
-              <td>
-                Informações do remetente. Veja os campos aninhados abaixo.
-              </td>
-            </tr>
-            <tr style="background: #fafafa">
-              <td colspan="3" class="nested-label">↳ campos de remetente</td>
-            </tr>
-            <tr style="background: #fafafa">
-              <td style="padding-left: 32px">
-                <span class="field-name">nome</span
-                ><span class="required">obrigatório</span>
-              </td>
-              <td><span class="type">string</span></td>
-              <td>
-                Nome do remetente.<br /><small style="color: #94a3b8"
-                  >ex: <code>SAE</code></small
-                >
-              </td>
-            </tr>
-            <tr style="background: #fafafa">
-              <td style="padding-left: 32px">
-                <span class="field-name">cnpj</span
-                ><span class="required">obrigatório</span>
-              </td>
-              <td><span class="type">string</span></td>
-              <td>
-                CNPJ do remetente (14 dígitos).<br /><small
-                  style="color: #94a3b8"
-                  >ex: <code>98765432000100</code></small
-                >
-              </td>
-            </tr>
-            <tr>
-              <td><span class="field-name">previsao_de_entrega</span></td>
-              <td><span class="type">string | null</span></td>
-              <td>
-                Data e hora estimada de entrega em ISO 8601 (deve incluir
-                <code>Z</code> ou offset). Omita o campo ou envie
-                <code>null</code> se não disponível.<br /><small
-                  style="color: #94a3b8"
-                  >ex: <code>2024-03-26T16:15:27-03:00</code></small
-                >
-              </td>
-            </tr>
-            <tr>
-              <td><span class="field-name">data_de_entrega</span></td>
-              <td><span class="type">string | null</span></td>
-              <td>
-                Data e hora efetiva de entrega em ISO 8601 (deve incluir
-                <code>Z</code> ou offset) quando a entrega é concluída. Se não
-                houver entrega ainda, envie <code>null</code> ou omita este
-                campo — ambos são aceitos.<br /><small style="color: #94a3b8"
-                  >ex: <code>2024-03-27T16:15:27-03:00</code></small
-                >
-              </td>
-            </tr>
-            <tr>
-              <td>
-                <span class="field-name">status</span
-                ><span class="required">obrigatório</span>
-              </td>
-              <td><span class="type">string</span></td>
-              <td>
-                Descrição do status de entrega legível por humanos.<br /><small
-                  style="color: #94a3b8"
-                  >ex: <code>ENTREGA REALIZADA NORMALMENTE</code></small
-                >
-              </td>
-            </tr>
-            <tr>
-              <td>
-                <span class="field-name">codigo_status</span
-                ><span class="required">obrigatório</span>
-              </td>
-              <td><span class="type">string</span></td>
-              <td>
-                Código PROCEDA/OCOREN do status (padrão de mercado, 00–99).
-                Consulte a tabela de códigos abaixo.<br /><small
-                  style="color: #94a3b8"
-                  >ex: <code>01</code></small
-                >
-              </td>
-            </tr>
-            <tr>
-              <td>
-                <span class="field-name">events</span
-                ><span class="required">obrigatório</span>
-              </td>
-              <td><span class="type">array of objects</span></td>
-              <td>
-                Lista de todos os eventos de rastreamento para este envio. Veja
-                os campos aninhados abaixo.
-              </td>
-            </tr>
-            <tr style="background: #fafafa">
-              <td colspan="3" class="nested-label">↳ campos de events[ ]</td>
-            </tr>
-            <tr style="background: #fafafa">
-              <td style="padding-left: 32px">
-                <span class="field-name">data_hora</span
-                ><span class="required">obrigatório</span>
-              </td>
-              <td><span class="type">string</span></td>
-              <td>
-                Data e hora do evento em ISO 8601 (deve incluir
-                <code>Z</code> ou offset).<br /><small style="color: #94a3b8"
-                  >ex: <code>2024-03-20T17:38:36-03:00</code></small
-                >
-              </td>
-            </tr>
-            <tr style="background: #fafafa">
-              <td style="padding-left: 32px">
-                <span class="field-name">codigo</span
-                ><span class="required">obrigatório</span>
-              </td>
-              <td><span class="type">string</span></td>
-              <td>
-                Código PROCEDA/OCOREN do evento (padrão de mercado, 00–99).
-                Consulte a tabela de códigos abaixo.<br /><small
-                  style="color: #94a3b8"
-                  >ex: <code>40</code></small
-                >
-              </td>
-            </tr>
-            <tr style="background: #fafafa">
-              <td style="padding-left: 32px">
-                <span class="field-name">descricao_codigo</span>
-              </td>
-              <td><span class="type">string</span></td>
-              <td>
-                Opcional. Rótulo textual do código PROCEDA/OCOREN.<br /><small
-                  style="color: #94a3b8"
-                  >ex: <code>EM ROTA</code></small
-                >
-              </td>
-            </tr>
-            <tr style="background: #fafafa">
-              <td style="padding-left: 32px">
-                <span class="field-name">descricao</span
-                ><span class="required">obrigatório</span>
-              </td>
-              <td><span class="type">string</span></td>
-              <td>
-                Descrição completa e legível por humanos do evento.<br /><small
-                  style="color: #94a3b8"
-                  >ex:
-                  <code
-                    >Mercadoria saiu para entrega - Placa CLF9G72</code
-                  ></small
-                >
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-
-      <!-- Example -->
-      <div class="card">
-        <h2>Exemplo de Requisição</h2>
-        <pre><span class="key">{
-  "data_geracao_evento"</span>: <span class="str">"2024-09-19T12:34:56-03:00"</span>,
-  <span class="key">"transportadora"</span>: <span class="str">"NOME_TRANSPORTADORA"</span>,
-  <span class="key">"cnpj_transportadora"</span>: <span class="str">"12345678901234"</span>,
-  <span class="key">"nota_fiscal"</span>: <span class="str">"123456"</span>,
-  <span class="key">"emissao_conhecimento"</span>: <span class="str">"2024-09-18T10:20:30-03:00"</span>,
-  <span class="key">"remetente"</span>: {
-    <span class="key">"nome"</span>: <span class="str">"SAE"</span>,
-    <span class="key">"cnpj"</span>: <span class="str">"98765432000100"</span>
+<section class="card" id="inicio-rapido">
+  <h2>Envie sua primeira ocorrência em stage</h2>
+  <ol class="steps">
+    <li>
+      <h3>Obtenha a chave e os dados de teste</h3>
+      <p>Solicite uma chave de homologação ao seu <a href="#suporte">contato de onboarding</a>. Separe uma NF de teste e os dados cadastrados da transportadora e do remetente.</p>
+    </li>
+    <li id="exemplo">
+      <h3>Prepare o payload e envie com cURL</h3>
+      <p>Salve o exemplo como <code>payload.json</code> e substitua os dados ilustrativos pelos da homologação. Carregue a chave do cofre na variável <code>ARCO_API_KEY</code> antes de rodar o comando.</p>
+      <details class="payload-example">
+        <summary>Ver JSON de exemplo</summary>
+        <pre tabindex="0" aria-label="JSON de exemplo"><code>{
+  "data_geracao_evento": "2025-09-19T12:34:56-03:00",
+  "transportadora": "TRANSPORTADORA EXEMPLO LTDA",
+  "cnpj_transportadora": "12345678000190",
+  "nota_fiscal": "123456",
+  "emissao_conhecimento": "2025-09-15T10:20:30-03:00",
+  "remetente": {
+    "nome": "REMETENTE EXEMPLO",
+    "cnpj": "98765432000100"
   },
-  <span class="key">"previsao_de_entrega"</span>: <span class="str">"2024-03-26T16:15:27-03:00"</span>,
-  <span class="key">"data_de_entrega"</span>: <span class="str">"2024-03-27T16:15:27-03:00"</span>,
-  <span class="key">"status"</span>: <span class="str">"ENTREGA REALIZADA NORMALMENTE"</span>,
-  <span class="key">"codigo_status"</span>: <span class="str">"1"</span>,
-  <span class="key">"events"</span>: [
+  "previsao_de_entrega": "2025-09-19T18:00:00-03:00",
+  "data_de_entrega": null,
+  "status": "CHEGADA NA CIDADE OU FILIAL DE DESTINO",
+  "codigo_status": "98",
+  "events": [
     {
-      <span class="key">"data_hora"</span>: <span class="str">"2024-03-20T17:38:36-03:00"</span>,
-      <span class="key">"codigo"</span>: <span class="str">"00"</span>,
-      <span class="key">"descricao_codigo"</span>: <span class="str">"PROCESSO DE TRANSPORTE JÁ INICIADO"</span>,
-      <span class="key">"descricao"</span>: <span class="str">"Mercadoria coletada no remetente"</span>
+      "data_hora": "2025-09-15T14:00:00-03:00",
+      "codigo": "00",
+      "descricao_codigo": "Processo de Transporte já Iniciado",
+      "descricao": "Mercadoria coletada no remetente"
     },
     {
-      <span class="key">"data_hora"</span>: <span class="str">"2024-03-26T16:15:27-03:00"</span>,
-      <span class="key">"codigo"</span>: <span class="str">"1"</span>,
-      <span class="key">"descricao_codigo"</span>: <span class="str">"ENTREGA REALIZADA NORMALMENTE"</span>,
-      <span class="key">"descricao"</span>: <span class="str">"Entrega efetuada com sucesso"</span>
+      "data_hora": "2025-09-18T08:15:00-03:00",
+      "codigo": "98",
+      "descricao_codigo": "Chegada na cidade ou filial de destino",
+      "descricao": "Mercadoria chegou à filial de destino"
     }
   ]
-}</pre>
-      </div>
+}</code></pre>
+      </details>
+      <pre tabindex="0" aria-label="Comando cURL"><code id="curl-command">curl -i --max-time 30 --proto '=https' -X POST \
+  "https://supply-api-gw.stage.arcocv.co/v2/tracking/events" \
+  -H "Content-Type: application/json" \
+  -H "x-api-key: $ARCO_API_KEY" \
+  -d @payload.json</code></pre>
+      <p>Se preferir, use o mesmo JSON com um dos <a href="#codigo-exemplo">exemplos completos em Node.js, Python ou PHP</a> abaixo.</p>
+    </li>
+    <li>
+      <h3>Confirme o <code>202 Accepted</code></h3>
+      <p>O <code>202</code> confirma que a API recebeu a ocorrência. O processamento acontece depois. Guarde o <code>X-Transaction-ID</code> para rastrear o envio e consulte <a href="#respostas">Respostas e erros</a> se receber outro status.</p>
+    </li>
+  </ol>
+  <div class="actions">
+    <a class="material-button material-button-outlined" href="referencia.html">Abrir referência da API</a>
+    <a class="material-button material-button-outlined" href="openapi.yaml" download>Baixar OpenAPI</a>
+  </div>
+</section>
 
-      <!-- Responses -->
-      <div class="card">
-        <h2>Responses</h2>
-        <div class="responses">
-          <div class="response-item success">
-            <span class="status-code">202</span>
-            <div class="response-desc">
-              <strong>Accepted</strong> — Requisição recebida com sucesso e será
-              processada de forma assíncrona.
-            </div>
-          </div>
-          <div class="response-item auth">
-            <span class="status-code">401</span>
-            <div class="response-desc">
-              <strong>Unauthorized</strong> — Chave de API ausente ou inválida.
-            </div>
-          </div>
-          <div class="response-item client">
-            <span class="status-code">422</span>
-            <div class="response-desc">
-              <strong>Unprocessable Entity</strong> — Um ou mais campos
-              obrigatórios estão ausentes ou com valores inválidos.
-            </div>
-          </div>
-          <div class="response-item server">
-            <span class="status-code">500</span>
-            <div class="response-desc">
-              <strong>Internal Server Error</strong> — Um erro inesperado
-              ocorreu no servidor.
-            </div>
-          </div>
-        </div>
-      </div>
+<section class="card" id="ambientes">
+  <h2>Ambientes</h2>
+  <div class="tbl-wrap"><table>
+    <thead><tr><th scope="col">Ambiente</th><th scope="col">URL base</th><th scope="col">Uso</th></tr></thead>
+    <tbody>
+      <tr><td><span class="env-tag stage">STAGE</span></td><td><code>https://supply-api-gw.stage.arcocv.co</code></td><td>Homologação. Use para desenvolver e validar a integração. Dados de teste.</td></tr>
+      <tr><td><span class="env-tag prod">PROD</span></td><td><code>https://tracking.arcoeducacao.com.br</code></td><td>Produção. Somente eventos reais, após a homologação.</td></tr>
+    </tbody>
+  </table></div>
+  <div class="note warn">A chave de API de cada ambiente é distinta. Não utilize a chave de produção em testes. Envie sempre por <strong>HTTPS</strong>: a chave trafega no header da requisição.</div>
+</section>
 
-      <!-- PROCEDA/OCOREN Codes -->
-      <div class="card">
-        <h2>Códigos PROCEDA/OCOREN</h2>
-        <p style="font-size: 0.88rem; color: #475569; margin-bottom: 16px">
-          PROCEDA/OCOREN é o padrão de mercado brasileiro para eventos
-          logísticos. Utilize esses códigos nos campos
-          <code>codigo_status</code> e <code>events[].codigo</code>.
-        </p>
-        <table>
-          <thead>
-            <tr>
-              <th>Código</th>
-              <th>Descrição</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td>00</td>
-              <td>Processo de Transporte já Iniciado</td>
-            </tr>
-            <tr>
-              <td>01</td>
-              <td>Entrega Realizada Normalmente</td>
-            </tr>
-            <tr>
-              <td>02</td>
-              <td>Entrega Fora da Data Programada</td>
-            </tr>
-            <tr>
-              <td>03</td>
-              <td>Recusa por Falta de Pedido de Compra</td>
-            </tr>
-            <tr>
-              <td>04</td>
-              <td>Recusa por Pedido de Compra Cancelado</td>
-            </tr>
-            <tr>
-              <td>05</td>
-              <td>Falta de Espaço Físico no Depósito do Cliente Destino</td>
-            </tr>
-            <tr>
-              <td>06</td>
-              <td>Endereço do Cliente Destino não Localizado</td>
-            </tr>
-            <tr>
-              <td>07</td>
-              <td>Devolução não Autorizada pelo Cliente</td>
-            </tr>
-            <tr>
-              <td>08</td>
-              <td>Preço Mercadoria em Desacordo com o Pedido Compra</td>
-            </tr>
-            <tr>
-              <td>09</td>
-              <td>Mercadoria em Desacordo com o Pedido Compra</td>
-            </tr>
-            <tr>
-              <td>10</td>
-              <td>Cliente Destino somente Recebe Mercadoria com Frete Pago</td>
-            </tr>
-            <tr>
-              <td>11</td>
-              <td>Recusa por Deficiência Embalagem Mercadoria</td>
-            </tr>
-            <tr>
-              <td>12</td>
-              <td>Redespacho não Indicado</td>
-            </tr>
-            <tr>
-              <td>13</td>
-              <td>Transportadora não Atende a Cidade do Cliente Destino</td>
-            </tr>
-            <tr>
-              <td>14</td>
-              <td>Mercadoria Sinistrada</td>
-            </tr>
-            <tr>
-              <td>15</td>
-              <td>Embalagem Sinistrada</td>
-            </tr>
-            <tr>
-              <td>16</td>
-              <td>Pedido de Compras em Duplicidade</td>
-            </tr>
-            <tr>
-              <td>17</td>
-              <td>Mercadoria fora da Embalagem de Atacadista</td>
-            </tr>
-            <tr>
-              <td>18</td>
-              <td>Mercadorias Trocadas</td>
-            </tr>
-            <tr>
-              <td>19</td>
-              <td>Reentrega Solicitada pelo Cliente</td>
-            </tr>
-            <tr>
-              <td>20</td>
-              <td>Entrega Prejudicada por Horário/Falta de Tempo Hábil</td>
-            </tr>
-            <tr>
-              <td>21</td>
-              <td>Estabelecimento Fechado</td>
-            </tr>
-            <tr>
-              <td>22</td>
-              <td>Reentrega sem Cobrança do Cliente</td>
-            </tr>
-            <tr>
-              <td>23</td>
-              <td>Extravio de Mercadoria em Trânsito</td>
-            </tr>
-            <tr>
-              <td>24</td>
-              <td>Mercadoria Reentregue ao Cliente Destino</td>
-            </tr>
-            <tr>
-              <td>25</td>
-              <td>Mercadoria Devolvida ao Cliente de Origem</td>
-            </tr>
-            <tr>
-              <td>26</td>
-              <td>Nota Fiscal Retida pela Fiscalização</td>
-            </tr>
-            <tr>
-              <td>27</td>
-              <td>Roubo de Carga</td>
-            </tr>
-            <tr>
-              <td>28</td>
-              <td>Mercadoria Retida até Segunda Ordem</td>
-            </tr>
-            <tr>
-              <td>29</td>
-              <td>Cliente Retira Mercadoria na Transportadora</td>
-            </tr>
-            <tr>
-              <td>30</td>
-              <td>Problema com a Documentação (Nota Fiscal e/ou CTRC)</td>
-            </tr>
-            <tr>
-              <td>31</td>
-              <td>Entrega com Indenização Efetuada</td>
-            </tr>
-            <tr>
-              <td>32</td>
-              <td>Falta com Solicitação de Reposição</td>
-            </tr>
-            <tr>
-              <td>33</td>
-              <td>Falta com Busca/Reconferência</td>
-            </tr>
-            <tr>
-              <td>34</td>
-              <td>Cliente Fechado para Balanço</td>
-            </tr>
-            <tr>
-              <td>35</td>
-              <td>Quantidade de Produto em Desacordo (Nota Fiscal e/ou Pedido)</td>
-            </tr>
-            <tr>
-              <td>36</td>
-              <td>Extravio de documentos pela cia. Aérea</td>
-            </tr>
-            <tr>
-              <td>37</td>
-              <td>Extravio de carga pela cia. Aérea</td>
-            </tr>
-            <tr>
-              <td>38</td>
-              <td>Avaria de carga pela cia. Aérea</td>
-            </tr>
-            <tr>
-              <td>39</td>
-              <td>Corte de carga na pista</td>
-            </tr>
-            <tr>
-              <td>40</td>
-              <td>Aeroporto fechado na origem</td>
-            </tr>
-            <tr>
-              <td>41</td>
-              <td>Pedido de Compra Incompleto</td>
-            </tr>
-            <tr>
-              <td>42</td>
-              <td>Nota Fiscal com Produtos de Setores Diferentes</td>
-            </tr>
-            <tr>
-              <td>43</td>
-              <td>Feriado Local/Nacional</td>
-            </tr>
-            <tr>
-              <td>44</td>
-              <td>Excesso de Veículos</td>
-            </tr>
-            <tr>
-              <td>45</td>
-              <td>Cliente Destino Encerrou Atividades</td>
-            </tr>
-            <tr>
-              <td>46</td>
-              <td>Responsável de Recebimento Ausente</td>
-            </tr>
-            <tr>
-              <td>47</td>
-              <td>Cliente Destino em Greve</td>
-            </tr>
-            <tr>
-              <td>48</td>
-              <td>Aeroporto fechado no destino</td>
-            </tr>
-            <tr>
-              <td>49</td>
-              <td>Vôo cancelado</td>
-            </tr>
-            <tr>
-              <td>50</td>
-              <td>Greve nacional (Greve Geral)</td>
-            </tr>
-            <tr>
-              <td>51</td>
-              <td>Mercadoria Vencida (Data de Validade Expirada)</td>
-            </tr>
-            <tr>
-              <td>52</td>
-              <td>Mercadoria Redespachada (Entregue para Redespacho)</td>
-            </tr>
-            <tr>
-              <td>53</td>
-              <td>Mercadoria não foi Embarcada</td>
-            </tr>
-            <tr>
-              <td>54</td>
-              <td>Mercadoria Embarcada sem Conhecimento/Conhecimento não Embarcado</td>
-            </tr>
-            <tr>
-              <td>55</td>
-              <td>Endereço de Transportadora de Redespacho não Localizado/Informado</td>
-            </tr>
-            <tr>
-              <td>56</td>
-              <td>Cliente não Aceita Mercadoria com Pagamento de Reembolso</td>
-            </tr>
-            <tr>
-              <td>57</td>
-              <td>Transportadora não Atende a Cidade da Transportadora de Redespacho</td>
-            </tr>
-            <tr>
-              <td>58</td>
-              <td>Quebra do Veiculo de Entrega</td>
-            </tr>
-            <tr>
-              <td>59</td>
-              <td>Cliente sem Verba para Pagar o Frete</td>
-            </tr>
-            <tr>
-              <td>60</td>
-              <td>Endereço de Entrega Errado</td>
-            </tr>
-            <tr>
-              <td>61</td>
-              <td>Cliente sem Verba para Reembolso</td>
-            </tr>
-            <tr>
-              <td>62</td>
-              <td>Recusa da Carga por Valor de Frete Errado</td>
-            </tr>
-            <tr>
-              <td>63</td>
-              <td>Identificação do Cliente não Informada/Enviada/Insuficiente</td>
-            </tr>
-            <tr>
-              <td>64</td>
-              <td>Cliente não Identificado/Cadastrado</td>
-            </tr>
-            <tr>
-              <td>65</td>
-              <td>Entrar em Contato com o Comprador</td>
-            </tr>
-            <tr>
-              <td>66</td>
-              <td>Troca não Disponível</td>
-            </tr>
-            <tr>
-              <td>67</td>
-              <td>Fins Estatísticos</td>
-            </tr>
-            <tr>
-              <td>68</td>
-              <td>Data de Entrega Diferente do Pedido</td>
-            </tr>
-            <tr>
-              <td>69</td>
-              <td>Substituição Tributária</td>
-            </tr>
-            <tr>
-              <td>70</td>
-              <td>Sistema Fora do Ar</td>
-            </tr>
-            <tr>
-              <td>71</td>
-              <td>Cliente Destino não Recebe Pedido Parcial</td>
-            </tr>
-            <tr>
-              <td>72</td>
-              <td>Cliente Destino só Recebe Pedido Parcial</td>
-            </tr>
-            <tr>
-              <td>73</td>
-              <td>Redespacho somente com Frete Pago</td>
-            </tr>
-            <tr>
-              <td>74</td>
-              <td>Funcionário não autorizado a Receber Mercadorias</td>
-            </tr>
-            <tr>
-              <td>75</td>
-              <td>Mercadoria Embarcada para Rota Indevida</td>
-            </tr>
-            <tr>
-              <td>76</td>
-              <td>Estrada/Entrada de Acesso Interditada</td>
-            </tr>
-            <tr>
-              <td>77</td>
-              <td>Cliente Destino Mudou de Endereço</td>
-            </tr>
-            <tr>
-              <td>78</td>
-              <td>Avaria Total</td>
-            </tr>
-            <tr>
-              <td>79</td>
-              <td>Avaria Parcial</td>
-            </tr>
-            <tr>
-              <td>80</td>
-              <td>Extravio Total</td>
-            </tr>
-            <tr>
-              <td>81</td>
-              <td>Extravio Parcial</td>
-            </tr>
-            <tr>
-              <td>82</td>
-              <td>Sobra de Mercadoria sem Nota Fiscal</td>
-            </tr>
-            <tr>
-              <td>83</td>
-              <td>Mercadoria em poder da SUFRAMA para Internação</td>
-            </tr>
-            <tr>
-              <td>84</td>
-              <td>Mercadoria Retirada para Conferência</td>
-            </tr>
-            <tr>
-              <td>85</td>
-              <td>Apreensão Fiscal da Mercadoria</td>
-            </tr>
-            <tr>
-              <td>86</td>
-              <td>Excesso de Carga/Peso</td>
-            </tr>
-            <tr>
-              <td>87</td>
-              <td>Férias Coletivas</td>
-            </tr>
-            <tr>
-              <td>88</td>
-              <td>Recusado, aguardando negociação</td>
-            </tr>
-            <tr>
-              <td>89</td>
-              <td>Aguardando refaturamento das mercadorias</td>
-            </tr>
-            <tr>
-              <td>90</td>
-              <td>Recusado pelo Redespachante</td>
-            </tr>
-            <tr>
-              <td>91</td>
-              <td>Entrega Programada</td>
-            </tr>
-            <tr>
-              <td>92</td>
-              <td>Problemas Fiscais</td>
-            </tr>
-            <tr>
-              <td>93</td>
-              <td>Aguardando carta de correção</td>
-            </tr>
-            <tr>
-              <td>94</td>
-              <td>Recusa por divergência nas condições de pagamento</td>
-            </tr>
-            <tr>
-              <td>95</td>
-              <td>Carga aguardando vôo conexão</td>
-            </tr>
-            <tr>
-              <td>96</td>
-              <td>Carga sem embalagem própria para transp. Aéreo</td>
-            </tr>
-            <tr>
-              <td>97</td>
-              <td>Carga com dimensão superior ao porão da aeronave</td>
-            </tr>
-            <tr>
-              <td>98</td>
-              <td>Chegada na cidade ou filial de destino</td>
-            </tr>
-            <tr>
-              <td>99</td>
-              <td>Outros tipos de ocorrências não especificados acima</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </div>
+<section class="card" id="autenticacao">
+  <h2>Autenticação</h2>
+  <p>Todas as requisições exigem o header:</p>
+  <pre><code>x-api-key: &lt;sua_chave_de_api&gt;</code></pre>
+  <ul>
+    <li>A chave identifica a sua transportadora. Trate-a como uma senha.</li>
+    <li>Armazene-a em cofre de segredos e injete-a como variável de ambiente no processo; nunca em repositório de código, front-end ou logs.</li>
+    <li>Se receber <code>401</code> ou <code>403</code>, confira a chave, o ambiente e as permissões. Em caso de suspeita de vazamento, solicite a substituição imediatamente.</li>
+  </ul>
+</section>
 
-    <footer>API de Rastreamento v2.0.0</footer>
-  </body>
+<section class="card" id="endpoint">
+  <h2>Endpoint</h2>
+  <div class="endpoint-row"><span class="method">POST</span><span class="url">/v2/tracking/events</span></div>
+  <p style="margin-top:12px">Headers para o envio: <code>Content-Type: application/json</code> e <code>x-api-key</code>. Corpo em UTF-8.</p>
+  <p>Cada requisição representa <strong>uma Nota Fiscal</strong> e deve conter o status atual e a lista de eventos (<code>events</code>) daquela NF.</p>
+</section>
+
+<section class="card" id="formato">
+  <h2>Regras de formato</h2>
+  <div class="tbl-wrap"><table>
+    <thead><tr><th scope="col">Tipo de dado</th><th scope="col">Regra</th><th scope="col">Exemplo</th></tr></thead>
+    <tbody>
+      <tr><td>Data/hora</td><td>ISO 8601 com fuso explícito: sufixo <code>Z</code> (UTC) ou offset <code>±HH:MM</code>. Use segundos inteiros, sem fração. Valores sem fuso são <strong>rejeitados</strong>.</td><td><code>2025-09-19T15:34:56Z</code><br/><code>2025-09-19T12:34:56-03:00</code></td></tr>
+      <tr><td>CNPJ</td><td>Use o CNPJ numérico cadastrado, com 14 dígitos, sem máscara. O processamento atual usa somente dígitos.</td><td><code>12345678000190</code></td></tr>
+      <tr><td>Códigos PROCEDA/OCOREN</td><td>String de 2 dígitos, de <code>00</code> a <code>99</code>, conforme a <a href="#codigos">tabela</a>. Use sempre o zero à esquerda (<code>"01"</code>, não <code>"1"</code>).</td><td><code>"01"</code></td></tr>
+      <tr><td>Nota Fiscal</td><td>String com o número da NF, como consta no documento fiscal.</td><td><code>"123456"</code></td></tr>
+      <tr><td>Campos opcionais sem valor</td><td>Envie <code>null</code> ou omita o campo.</td><td><code>"data_de_entrega": null</code></td></tr>
+    </tbody>
+  </table></div>
+  <div class="note danger"><strong>Atenção — erro comum:</strong> envie somente os códigos da tabela PROCEDA/OCOREN desta página. A API faz a conversão interna. Enviar um código já convertido pode alterar o significado da ocorrência.</div>
+</section>
+
+<section class="card" id="campos">
+  <h2>Campos e exemplos adicionais</h2>
+  <p>Consulte tipos, campos obrigatórios e valores opcionais na <a href="referencia.html">referência da API</a>.</p>
+  <details>
+    <summary>JSON mínimo · coleta</summary>
+    <pre><code>{
+  "data_geracao_evento": "2025-09-16T09:00:00-03:00",
+  "transportadora": "TRANSPORTADORA EXEMPLO LTDA",
+  "cnpj_transportadora": "12345678000190",
+  "nota_fiscal": "123457",
+  "emissao_conhecimento": "2025-09-15T10:20:30-03:00",
+  "remetente": { "nome": "REMETENTE EXEMPLO", "cnpj": "98765432000100" },
+  "previsao_de_entrega": null,
+  "data_de_entrega": null,
+  "status": "PROCESSO DE TRANSPORTE JÁ INICIADO",
+  "codigo_status": "00",
+  "events": [
+    {
+      "data_hora": "2025-09-15T14:00:00-03:00",
+      "codigo": "00",
+      "descricao": "Mercadoria coletada no remetente"
+    }
+  ]
+}</code></pre>
+  </details>
+</section>
+
+<section class="card" id="respostas">
+  <h2>Respostas e tratamento de erros</h2>
+  <div class="tbl-wrap"><table>
+    <thead><tr><th scope="col">HTTP</th><th scope="col">Significado</th><th scope="col">Ação recomendada</th></tr></thead>
+    <tbody>
+      <tr><td><code>202</code></td><td>Accepted — requisição recebida; processamento assíncrono.</td><td>A mensagem entrou na fila. O processamento ocorre depois do aceite. Não reenvie por causa do 202.</td></tr>
+      <tr><td><code>401</code></td><td>Unauthorized — chave ausente, inválida ou de outro ambiente.</td><td>Verifique o header <code>x-api-key</code> e se a chave corresponde ao ambiente (stage × prod). <strong>Não repita automaticamente.</strong></td></tr>
+      <tr><td><code>403</code></td><td>Acesso recusado pelo gateway.</td><td>Confira a URL e o método POST. Se estiverem corretos, confirme o acesso ao ambiente com o suporte.</td></tr>
+      <tr><td><code>422</code></td><td>Unprocessable Entity — campo obrigatório ausente ou valor inválido.</td><td>Registre o corpo da resposta, corrija o payload (veja o checklist abaixo) e reenvie. <strong>Não repita sem corrigir.</strong></td></tr>
+      <tr><td><code>500</code></td><td>Internal Server Error — falha inesperada no servidor.</td><td>Se sua integração puder tratar duplicatas, use <em>backoff</em> exponencial (três tentativas no total, com esperas de 1 s e 2 s). Persistindo, acione o <a href="#suporte">suporte</a> informando data/hora e <code>nota_fiscal</code>.</td></tr>
+      <tr><td><code>503</code></td><td>Endpoint temporariamente indisponível.</td><td>Siga a mesma política de reenvio de outros erros 5xx.</td></tr>
+      <tr><td>Timeout / falha de rede</td><td>Sem resposta.</td><td>O servidor pode ter recebido a mensagem. Confirme o resultado antes de reenviar se sua integração não puder tratar duplicatas.</td></tr>
+    </tbody>
+  </table></div>
+  <h3>Checklist para erro 422</h3>
+  <p>Leia <code>errors[]</code> no JSON de resposta. Cada item traz <code>loc</code> (caminho do campo), <code>type</code> (tipo do erro) e <code>msg</code> (motivo). Exemplo de caminho: <code>["events", 0, "codigo"]</code>. O campo <code>input</code>, quando presente, contém o valor recebido.</p>
+  <ul>
+    <li>Todos os campos obrigatórios estão presentes e não vazios?</li>
+    <li>Todas as datas possuem <code>Z</code> ou offset <code>±HH:MM</code>?</li>
+    <li><code>cnpj_transportadora</code> e <code>remetente.cnpj</code> têm 14 dígitos numéricos, sem máscara?</li>
+    <li><code>codigo_status</code> e <code>events[].codigo</code> são strings de 2 dígitos entre <code>00</code> e <code>99</code>?</li>
+    <li><code>events</code> é um array com pelo menos um item e cada item tem <code>data_hora</code>, <code>codigo</code> e <code>descricao</code>?</li>
+    <li>Campos opcionais sem valor estão como <code>null</code> ou omitidos (e não como string vazia)?</li>
+  </ul>
+</section>
+
+<section class="card" id="boas-praticas">
+  <h2>Boas práticas</h2>
+  <ul>
+    <li><strong>Envie a cada mudança de status:</strong> envie a requisição sempre que houver um novo evento relevante para a NF, mantendo <code>codigo_status</code> e <code>status</code> coerentes com o evento mais recente.</li>
+    <li><strong>Um envio por NF:</strong> cada requisição refere-se a uma única Nota Fiscal. Se a ocorrência não aparecer no rastreamento, confira o número e o remetente. Informe o identificador da transação ao suporte antes de repetir um envio já aceito.</li>
+    <li><strong>Ordene os eventos</strong> por <code>data_hora</code> e use o relógio e o fuso corretos (sincronize os servidores via NTP).</li>
+    <li><strong>Defina timeout</strong> de requisição (sugestão: 30 s) e implemente <em>retry</em> com <em>backoff</em> somente para 5xx e falhas de rede, quando o risco de duplicata estiver tratado. A API não oferece garantia pública de idempotência.</li>
+    <li><strong>Registre em log</strong> a <code>nota_fiscal</code>, o status HTTP e o <code>X-Transaction-ID</code> quando disponível. O corpo de erro pode ecoar valores enviados em <code>input</code>.</li>
+    <li><strong>Valide o payload</strong> antes de enviar, usando as <a href="#formato">regras de formato</a>.</li>
+    <li><strong>Proteja a chave de API</strong> em cofre de segredos e restrinja o acesso ao serviço que realiza os envios.</li>
+    <li>Para homologar com Postman ou Insomnia, importe o <a href="openapi.yaml" download>arquivo OpenAPI</a> e selecione stage.</li>
+  </ul>
+</section>
+
+<section class="card" id="codigos">
+  <h2>Códigos PROCEDA/OCOREN</h2>
+  <p>PROCEDA/OCOREN é o padrão brasileiro de ocorrências logísticas. Use estes códigos em <code>codigo_status</code> e <code>events[].codigo</code>. A tabela também está disponível em <a href="ocoren_code_status.csv">CSV</a>.</p>
+  <div class="tbl-wrap"><table>
+    <thead><tr><th scope="col">Código</th><th scope="col">Descrição</th></tr></thead>
+    <tbody>
+            <tr><td><code>00</code></td><td>Processo de Transporte já Iniciado</td></tr>
+            <tr><td><code>01</code></td><td>Entrega Realizada Normalmente</td></tr>
+            <tr><td><code>02</code></td><td>Entrega Fora da Data Programada</td></tr>
+            <tr><td><code>03</code></td><td>Recusa por Falta de Pedido de Compra</td></tr>
+            <tr><td><code>04</code></td><td>Recusa por Pedido de Compra Cancelado</td></tr>
+            <tr><td><code>05</code></td><td>Falta de Espaço Físico no Depósito do Cliente Destino</td></tr>
+            <tr><td><code>06</code></td><td>Endereço do Cliente Destino não Localizado</td></tr>
+            <tr><td><code>07</code></td><td>Devolução não Autorizada pelo Cliente</td></tr>
+            <tr><td><code>08</code></td><td>Preço Mercadoria em Desacordo com o Pedido Compra</td></tr>
+            <tr><td><code>09</code></td><td>Mercadoria em Desacordo com o Pedido Compra</td></tr>
+            <tr><td><code>10</code></td><td>Cliente Destino somente Recebe Mercadoria com Frete Pago</td></tr>
+            <tr><td><code>11</code></td><td>Recusa por Deficiência Embalagem Mercadoria</td></tr>
+            <tr><td><code>12</code></td><td>Redespacho não Indicado</td></tr>
+            <tr><td><code>13</code></td><td>Transportadora não Atende a Cidade do Cliente Destino</td></tr>
+            <tr><td><code>14</code></td><td>Mercadoria Sinistrada</td></tr>
+            <tr><td><code>15</code></td><td>Embalagem Sinistrada</td></tr>
+            <tr><td><code>16</code></td><td>Pedido de Compras em Duplicidade</td></tr>
+            <tr><td><code>17</code></td><td>Mercadoria fora da Embalagem de Atacadista</td></tr>
+            <tr><td><code>18</code></td><td>Mercadorias Trocadas</td></tr>
+            <tr><td><code>19</code></td><td>Reentrega Solicitada pelo Cliente</td></tr>
+            <tr><td><code>20</code></td><td>Entrega Prejudicada por Horário/Falta de Tempo Hábil</td></tr>
+            <tr><td><code>21</code></td><td>Estabelecimento Fechado</td></tr>
+            <tr><td><code>22</code></td><td>Reentrega sem Cobrança do Cliente</td></tr>
+            <tr><td><code>23</code></td><td>Extravio de Mercadoria em Trânsito</td></tr>
+            <tr><td><code>24</code></td><td>Mercadoria Reentregue ao Cliente Destino</td></tr>
+            <tr><td><code>25</code></td><td>Mercadoria Devolvida ao Cliente de Origem</td></tr>
+            <tr><td><code>26</code></td><td>Nota Fiscal Retida pela Fiscalização</td></tr>
+            <tr><td><code>27</code></td><td>Roubo de Carga</td></tr>
+            <tr><td><code>28</code></td><td>Mercadoria Retida até Segunda Ordem</td></tr>
+            <tr><td><code>29</code></td><td>Cliente Retira Mercadoria na Transportadora</td></tr>
+            <tr><td><code>30</code></td><td>Problema com a Documentação (Nota Fiscal e/ou CTRC)</td></tr>
+            <tr><td><code>31</code></td><td>Entrega com Indenização Efetuada</td></tr>
+            <tr><td><code>32</code></td><td>Falta com Solicitação de Reposição</td></tr>
+            <tr><td><code>33</code></td><td>Falta com Busca/Reconferência</td></tr>
+            <tr><td><code>34</code></td><td>Cliente Fechado para Balanço</td></tr>
+            <tr><td><code>35</code></td><td>Quantidade de Produto em Desacordo (Nota Fiscal e/ou Pedido)</td></tr>
+            <tr><td><code>36</code></td><td>Extravio de documentos pela cia. Aérea</td></tr>
+            <tr><td><code>37</code></td><td>Extravio de carga pela cia. Aérea</td></tr>
+            <tr><td><code>38</code></td><td>Avaria de carga pela cia. Aérea</td></tr>
+            <tr><td><code>39</code></td><td>Corte de carga na pista</td></tr>
+            <tr><td><code>40</code></td><td>Aeroporto fechado na origem</td></tr>
+            <tr><td><code>41</code></td><td>Pedido de Compra Incompleto</td></tr>
+            <tr><td><code>42</code></td><td>Nota Fiscal com Produtos de Setores Diferentes</td></tr>
+            <tr><td><code>43</code></td><td>Feriado Local/Nacional</td></tr>
+            <tr><td><code>44</code></td><td>Excesso de Veículos</td></tr>
+            <tr><td><code>45</code></td><td>Cliente Destino Encerrou Atividades</td></tr>
+            <tr><td><code>46</code></td><td>Responsável de Recebimento Ausente</td></tr>
+            <tr><td><code>47</code></td><td>Cliente Destino em Greve</td></tr>
+            <tr><td><code>48</code></td><td>Aeroporto fechado no destino</td></tr>
+            <tr><td><code>49</code></td><td>Vôo cancelado</td></tr>
+            <tr><td><code>50</code></td><td>Greve nacional (Greve Geral)</td></tr>
+            <tr><td><code>51</code></td><td>Mercadoria Vencida (Data de Validade Expirada)</td></tr>
+            <tr><td><code>52</code></td><td>Mercadoria Redespachada (Entregue para Redespacho)</td></tr>
+            <tr><td><code>53</code></td><td>Mercadoria não foi Embarcada, Permanecendo na Origem</td></tr>
+            <tr><td><code>54</code></td><td>Mercadoria Embarcada sem Conhecimento/Conhecimento não Embarcado</td></tr>
+            <tr><td><code>55</code></td><td>Endereço de Transportadora de Redespacho não Localizado/Informado</td></tr>
+            <tr><td><code>56</code></td><td>Cliente não Aceita Mercadoria com Pagamento de Reembolso</td></tr>
+            <tr><td><code>57</code></td><td>Transportadora não Atende a Cidade da Transportadora de Redespacho</td></tr>
+            <tr><td><code>58</code></td><td>Quebra do Veiculo de Entrega</td></tr>
+            <tr><td><code>59</code></td><td>Cliente sem Verba para Pagar o Frete</td></tr>
+            <tr><td><code>60</code></td><td>Endereço de Entrega Errado</td></tr>
+            <tr><td><code>61</code></td><td>Cliente sem Verba para Reembolso</td></tr>
+            <tr><td><code>62</code></td><td>Recusa da Carga por Valor de Frete Errado</td></tr>
+            <tr><td><code>63</code></td><td>Identificação do Cliente não Informada/Enviada/Insuficiente</td></tr>
+            <tr><td><code>64</code></td><td>Cliente não Identificado/Cadastrado</td></tr>
+            <tr><td><code>65</code></td><td>Entrar em Contato com o Comprador</td></tr>
+            <tr><td><code>66</code></td><td>Troca não Disponível</td></tr>
+            <tr><td><code>67</code></td><td>Fins Estatísticos</td></tr>
+            <tr><td><code>68</code></td><td>Data de Entrega Diferente do Pedido</td></tr>
+            <tr><td><code>69</code></td><td>Substituição Tributária</td></tr>
+            <tr><td><code>70</code></td><td>Sistema Fora do Ar</td></tr>
+            <tr><td><code>71</code></td><td>Cliente Destino não Recebe Pedido Parcial</td></tr>
+            <tr><td><code>72</code></td><td>Cliente Destino só Recebe Pedido Parcial</td></tr>
+            <tr><td><code>73</code></td><td>Redespacho somente com Frete Pago</td></tr>
+            <tr><td><code>74</code></td><td>Funcionário não autorizado a Receber Mercadorias</td></tr>
+            <tr><td><code>75</code></td><td>Mercadoria Embarcada para Rota Indevida</td></tr>
+            <tr><td><code>76</code></td><td>Estrada/Entrada de Acesso Interditada</td></tr>
+            <tr><td><code>77</code></td><td>Cliente Destino Mudou de Endereço</td></tr>
+            <tr><td><code>78</code></td><td>Avaria Total</td></tr>
+            <tr><td><code>79</code></td><td>Avaria Parcial</td></tr>
+            <tr><td><code>80</code></td><td>Extravio Total</td></tr>
+            <tr><td><code>81</code></td><td>Extravio Parcial</td></tr>
+            <tr><td><code>82</code></td><td>Sobra de Mercadoria sem Nota Fiscal</td></tr>
+            <tr><td><code>83</code></td><td>Mercadoria em poder da SUFRAMA para Internação</td></tr>
+            <tr><td><code>84</code></td><td>Mercadoria Retirada para Conferência</td></tr>
+            <tr><td><code>85</code></td><td>Apreensão Fiscal da Mercadoria</td></tr>
+            <tr><td><code>86</code></td><td>Excesso de Carga/Peso</td></tr>
+            <tr><td><code>87</code></td><td>Férias Coletivas</td></tr>
+            <tr><td><code>88</code></td><td>Recusado, aguardando negociação</td></tr>
+            <tr><td><code>89</code></td><td>Aguardando refaturamento das mercadorias</td></tr>
+            <tr><td><code>90</code></td><td>Recusado pelo Redespachante</td></tr>
+            <tr><td><code>91</code></td><td>Entrega Programada</td></tr>
+            <tr><td><code>92</code></td><td>Problemas Fiscais</td></tr>
+            <tr><td><code>93</code></td><td>Aguardando carta de correção</td></tr>
+            <tr><td><code>94</code></td><td>Recusa por divergência nas condições de pagamento</td></tr>
+            <tr><td><code>95</code></td><td>Carga aguardando vôo conexão</td></tr>
+            <tr><td><code>96</code></td><td>Carga sem embalagem própria para transp. Aéreo</td></tr>
+            <tr><td><code>97</code></td><td>Carga com dimensão superior ao porão da aeronave</td></tr>
+            <tr><td><code>98</code></td><td>Chegada na cidade ou filial de destino</td></tr>
+            <tr><td><code>99</code></td><td>Outros tipos de ocorrências não especificados acima</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section class="card" id="codigo-exemplo">
+  <h2>Exemplos de código</h2>
+  <p>Todos os exemplos enviam o mesmo <a href="#exemplo">arquivo <code>payload.json</code></a> para stage. Carregue a chave de homologação na variável <code>ARCO_API_KEY</code>. Cada execução faz um envio e exibe o status e o corpo da resposta.</p>
+  <details class="language-example" id="exemplo-node">
+    <summary>Node.js</summary>
+    <p>Use Node.js 18 ou superior. Salve o código como <code>example.js</code> ao lado de <code>payload.json</code> e execute <code>node example.js</code>.</p>
+    <pre tabindex="0" aria-label="Código em Node.js"><code id="codigo-node">const { readFileSync } = require('node:fs');
+
+async function enviar() {
+  const chave = process.env.ARCO_API_KEY;
+  if (!chave) throw new Error('Defina ARCO_API_KEY com a chave de stage.');
+
+  const resposta = await fetch('https://supply-api-gw.stage.arcocv.co/v2/tracking/events', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-api-key': chave },
+    body: readFileSync('payload.json', 'utf8'),
+    redirect: 'manual',
+    signal: AbortSignal.timeout(30_000)
+  });
+
+  console.log(`HTTP ${resposta.status}`);
+  console.log(await resposta.text());
+  if (resposta.status !== 202) process.exitCode = 1;
+}
+
+enviar().catch((erro) =&gt; {
+  console.error(erro.message);
+  process.exitCode = 1;
+});</code></pre>
+  </details>
+  <details class="language-example" id="exemplo-python">
+    <summary>Python</summary>
+    <p>Use Python 3.8 ou superior. Salve o código como <code>example.py</code> ao lado de <code>payload.json</code> e execute <code>python3 example.py</code>.</p>
+    <pre tabindex="0" aria-label="Código em Python"><code id="codigo-python">import os
+import sys
+from http.client import HTTPSConnection
+from pathlib import Path
+
+chave = os.environ.get("ARCO_API_KEY")
+if not chave:
+    sys.exit("Defina ARCO_API_KEY com a chave de stage.")
+
+payload = Path("payload.json").read_bytes()
+conexao = HTTPSConnection("supply-api-gw.stage.arcocv.co", timeout=30)
+try:
+    conexao.request(
+        "POST", "/v2/tracking/events", body=payload,
+        headers={"Content-Type": "application/json", "x-api-key": chave},
+    )
+    resposta = conexao.getresponse()
+    print(f"HTTP {resposta.status}")
+    print(resposta.read().decode("utf-8", errors="replace"))
+    status = resposta.status
+finally:
+    conexao.close()
+
+sys.exit(0 if status == 202 else 1)</code></pre>
+  </details>
+  <details class="language-example" id="exemplo-php">
+    <summary>PHP</summary>
+    <p>Use PHP 7.4 ou superior com a extensão cURL. Salve o código como <code>example.php</code> ao lado de <code>payload.json</code> e execute <code>php example.php</code>.</p>
+    <pre tabindex="0" aria-label="Código em PHP"><code id="codigo-php">&lt;?php
+$chave = getenv('ARCO_API_KEY');
+if (!$chave) {
+    fwrite(STDERR, "Defina ARCO_API_KEY com a chave de stage.\n");
+    exit(1);
+}
+
+$payload = file_get_contents('payload.json');
+if ($payload === false) {
+    exit(1);
+}
+
+$curl = curl_init('https://supply-api-gw.stage.arcocv.co/v2/tracking/events');
+curl_setopt_array($curl, [
+    CURLOPT_POST =&gt; true,
+    CURLOPT_POSTFIELDS =&gt; $payload,
+    CURLOPT_HTTPHEADER =&gt; ['Content-Type: application/json', "x-api-key: $chave"],
+    CURLOPT_RETURNTRANSFER =&gt; true,
+    CURLOPT_TIMEOUT =&gt; 30,
+]);
+
+$corpo = curl_exec($curl);
+$status = curl_getinfo($curl, CURLINFO_HTTP_CODE);
+if ($corpo === false) {
+    fwrite(STDERR, curl_error($curl) . PHP_EOL);
+    curl_close($curl);
+    exit(1);
+}
+curl_close($curl);
+
+echo "HTTP $status", PHP_EOL, $corpo, PHP_EOL;
+exit($status === 202 ? 0 : 1);</code></pre>
+  </details>
+  <p>O repositório também tem exemplos com configuração por ambiente e reenvio opcional para <a href="https://github.com/arco-cv/tracking-integration/tree/main/nodejs">Node.js</a>, <a href="https://github.com/arco-cv/tracking-integration/tree/main/python">Python</a> e <a href="https://github.com/arco-cv/tracking-integration/tree/main/php">PHP</a>.</p>
+</section>
+
+<section class="card" id="suporte">
+  <h2>Suporte</h2>
+  <ul>
+    <li><strong>Solicitação de chave:</strong> procure o contato de onboarding da Arco responsável pela sua integração e informe razão social, CNPJ, ambiente desejado e contato técnico.</li>
+    <li><strong>Ao reportar um problema,</strong> informe: ambiente, data/hora (com fuso), <code>nota_fiscal</code>, status HTTP, <code>X-Transaction-ID</code> quando disponível e os trechos relevantes da resposta sem dados sensíveis.</li>
+  </ul>
+</section>
+
+<section class="card" id="historico">
+  <h2>Histórico de versões</h2>
+  <p><strong>2.1.0</strong> — Documentação consolidada exclusivamente na API v2; novas seções (início rápido, regras de formato, tratamento de erros, boas práticas); exemplos corrigidos; especificação OpenAPI. Veja o <a href="https://github.com/arco-cv/tracking-integration/blob/main/CHANGELOG.md">CHANGELOG</a>.</p>
+</section>
+
+</div>
+</main>
+<footer>API de Rastreamento Arco · Guia de integração para transportadoras · v2.1.0</footer>
+<script src="guia.js"></script>
+</body>
 </html>
