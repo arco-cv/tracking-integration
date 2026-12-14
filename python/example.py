@@ -40,11 +40,24 @@ def validar_config():
                                ("NOTA_FISCAL", NOTA_FISCAL)] if not v]
     if faltando:
         raise ValueError("Variáveis de ambiente obrigatórias ausentes: " + ", ".join(faltando))
-    if ambiente not in URLS and not os.getenv("ARCO_API_URL"):
-        raise ValueError(f"ARCO_ENV deve ser 'stage' ou 'prod' (recebido: {ambiente})")
+    if ambiente not in URLS:
+        raise ValueError("ARCO_ENV deve ser 'stage' ou 'prod'.")
     for nome, valor in [("TRANSPORTADORA_CNPJ", TRANSPORTADORA_CNPJ), ("REMETENTE_CNPJ", REMETENTE_CNPJ)]:
         if not re.fullmatch(r"\d{14}", valor):
             raise ValueError(f"{nome} deve conter 14 dígitos, somente números")
+
+
+def destino():
+    oficial = URLS[ambiente]
+    alternativa = os.getenv("ARCO_API_URL")
+    if not alternativa or alternativa == oficial:
+        return oficial
+    mock_local = r"https://(?:localhost|host\.docker\.internal)(?::[0-9]{1,5})?/v2/tracking/events"
+    if API_KEY == "mock-key" and re.fullmatch(mock_local, alternativa):
+        return alternativa
+    raise ValueError(
+        "ARCO_API_URL deve corresponder ao ambiente ou usar o mock HTTPS local com a chave fictícia mock-key."
+    )
 
 
 def iso(offset_horas=0):
@@ -80,7 +93,7 @@ class SemRedirecionamento(urllib.request.HTTPRedirectHandler):
 
 
 def enviar(url, payload):
-    """Retorna (status_http, corpo). Repete apenas em falha de rede ou HTTP >= 500."""
+    """Retorna o status HTTP. Repete apenas em falha de rede ou HTTP >= 500."""
     opener = urllib.request.build_opener(SemRedirecionamento())
     dados = json.dumps(payload).encode("utf-8")
     for tentativa in range(1, MAX_TENTATIVAS + 1):
@@ -88,14 +101,15 @@ def enviar(url, payload):
                                      headers={"Content-Type": "application/json", "x-api-key": API_KEY})
         try:
             with opener.open(req, timeout=TIMEOUT_S) as resp:
-                return resp.status, resp.read().decode("utf-8", "replace")
+                resp.read()
+                return resp.status
         except urllib.error.HTTPError as e:
-            corpo = e.read().decode("utf-8", "replace")
+            e.close()
             if e.code >= 500 and tentativa < MAX_TENTATIVAS:
                 print(f"[AVISO] HTTP {e.code} (tentativa {tentativa}/{MAX_TENTATIVAS}); nova tentativa em {2 ** (tentativa - 1)}s", file=sys.stderr)
                 time.sleep(2 ** (tentativa - 1))
                 continue
-            return e.code, corpo  # 401/422 e demais 4xx: não repetir sem corrigir
+            return e.code  # 401/422 e demais 4xx: não repetir sem corrigir
         except (urllib.error.URLError, TimeoutError) as e:
             print(f"[AVISO] Falha de rede (tentativa {tentativa}/{MAX_TENTATIVAS}): {e}", file=sys.stderr)
             if tentativa == MAX_TENTATIVAS:
@@ -106,20 +120,18 @@ def enviar(url, payload):
 def main():
     try:
         validar_config()
-        url = os.getenv("ARCO_API_URL") or URLS[ambiente]
-        if not url.lower().startswith("https://"):
-            raise ValueError("Use uma URL HTTPS.")
+        url = destino()
         payload = montar_payload()
-        print(f"[INFO] Ambiente: {ambiente} | NF: {payload['nota_fiscal']} | codigo_status: {payload['codigo_status']}")
+        print(f"[INFO] Ambiente: {ambiente}")
         print(f"[INFO] POST {url}")
-        status, corpo = enviar(url, payload)
+        status = enviar(url, payload)
     except Exception as e:  # noqa: BLE001
         print(f"[ERRO] {e}", file=sys.stderr)
         return 1
     if status == 202:
-        print(f"[SUCESSO] Evento aceito (HTTP {status}). Resposta: {corpo}")
+        print(f"[SUCESSO] Evento aceito (HTTP {status}).")
         return 0
-    print(f"[ERRO] HTTP {status}. Resposta: {corpo}", file=sys.stderr)
+    print(f"[ERRO] HTTP {status}.", file=sys.stderr)
     if status in (401, 403):
         print("[DICA] Verifique ARCO_API_KEY e se a chave pertence ao ambiente escolhido.", file=sys.stderr)
     if status == 422:

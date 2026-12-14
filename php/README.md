@@ -16,7 +16,7 @@ PHP 7.4 ou superior com a extensão cURL habilitada.
 | `REMETENTE_NOME` | sim | Nome do remetente da NF de teste |
 | `REMETENTE_CNPJ` | sim | CNPJ cadastrado do remetente |
 | `NOTA_FISCAL` | sim | Número da NF de teste |
-| `ARCO_API_URL` | não | URL HTTPS alternativa |
+| `ARCO_API_URL` | não | Endpoint oficial do ambiente selecionado ou mock HTTPS local com a chave fictícia `mock-key` |
 | `ARCO_RETRY` | não | Defina `1` para permitir até três tentativas em 5xx ou falha de rede |
 
 > O valor legado `ARCO_ENV=test` continua aceito e equivale a `stage`.

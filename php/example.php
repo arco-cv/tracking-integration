@@ -48,7 +48,7 @@ foreach (['ARCO_API_KEY' => $apiKey, 'TRANSPORTADORA_NOME' => $transpNome, 'TRAN
     if (!$v) { $faltando[] = $n; }
 }
 if ($faltando) { falhar('Variáveis de ambiente obrigatórias ausentes: ' . implode(', ', $faltando)); }
-if (!isset(URLS[$ambiente]) && !$urlCustom) { falhar("ARCO_ENV deve ser 'stage' ou 'prod' (recebido: $ambiente)"); }
+if (!isset(URLS[$ambiente])) { falhar("ARCO_ENV deve ser 'stage' ou 'prod'."); }
 foreach (['TRANSPORTADORA_CNPJ' => $transpCnpj, 'REMETENTE_CNPJ' => $remCnpj] as $n => $v) {
     if (!preg_match('/^\d{14}$/', $v)) { falhar("$n deve conter 14 dígitos, somente números"); }
 }
@@ -71,15 +71,20 @@ $payload = [
     ],
 ];
 
-$url = $urlCustom ?: URLS[$ambiente];
-if (strtolower(parse_url($url, PHP_URL_SCHEME) ?? '') !== 'https') { falhar('Use uma URL HTTPS.'); }
+$url = URLS[$ambiente];
+if ($urlCustom !== null && $urlCustom !== $url) {
+    $mockLocal = '~\Ahttps://(?:localhost|host\.docker\.internal)(?::[0-9]{1,5})?/v2/tracking/events\z~';
+    if ($apiKey !== 'mock-key' || !preg_match($mockLocal, $urlCustom)) {
+        falhar('ARCO_API_URL deve corresponder ao ambiente ou usar o mock HTTPS local com a chave fictícia mock-key.');
+    }
+    $url = $urlCustom;
+}
 $maxTentativas = cfg('ARCO_RETRY') === '1' ? 3 : 1;
 $json = json_encode($payload, JSON_UNESCAPED_UNICODE);
-echo "[INFO] Ambiente: $ambiente | NF: {$payload['nota_fiscal']} | codigo_status: {$payload['codigo_status']}\n";
+echo "[INFO] Ambiente: $ambiente\n";
 echo "[INFO] POST $url\n";
 
 $status = 0;
-$corpo = '';
 for ($t = 1; $t <= $maxTentativas; $t++) {
     $ch = curl_init($url);
     curl_setopt_array($ch, [
@@ -88,8 +93,10 @@ for ($t = 1; $t <= $maxTentativas; $t++) {
         CURLOPT_HTTPHEADER     => ['Content-Type: application/json', "x-api-key: $apiKey"],
         CURLOPT_RETURNTRANSFER => true,
         CURLOPT_TIMEOUT        => TIMEOUT_S,
+        CURLOPT_PROTOCOLS      => CURLPROTO_HTTPS,
+        CURLOPT_FOLLOWLOCATION => false,
     ]);
-    $corpo = (string) curl_exec($ch);
+    curl_exec($ch);
     $erro = curl_error($ch);
     $status = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
     curl_close($ch);
@@ -101,11 +108,11 @@ for ($t = 1; $t <= $maxTentativas; $t++) {
 }
 
 if ($status === 202) {
-    echo "[SUCESSO] Evento aceito (HTTP $status). Resposta: $corpo\n";
+    echo "[SUCESSO] Evento aceito (HTTP $status).\n";
     exit(0);
 }
 if ($status === 0) { falhar("Falha de rede: $erro"); }
-fwrite(STDERR, "[ERRO] HTTP $status. Resposta: $corpo\n");
+fwrite(STDERR, "[ERRO] HTTP $status.\n");
 if ($status === 401 || $status === 403) { fwrite(STDERR, "[DICA] Verifique ARCO_API_KEY e se a chave pertence ao ambiente escolhido.\n"); }
 if ($status === 422) { fwrite(STDERR, "[DICA] Corrija o payload (campos obrigatórios, datas com Z/offset, CNPJ com 14 dígitos, códigos 00–99).\n"); }
 exit(1);

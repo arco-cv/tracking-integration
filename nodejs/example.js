@@ -36,10 +36,19 @@ function validarConfig() {
   if (!config.remetenteCnpj) faltando.push('REMETENTE_CNPJ');
   if (!config.notaFiscal) faltando.push('NOTA_FISCAL');
   if (faltando.length) throw new Error(`Variáveis de ambiente obrigatórias ausentes: ${faltando.join(', ')}`);
-  if (!URLS[config.ambiente] && !env.ARCO_API_URL) throw new Error(`ARCO_ENV deve ser 'stage' ou 'prod' (recebido: ${config.ambiente})`);
+  if (!Object.hasOwn(URLS, config.ambiente)) throw new Error("ARCO_ENV deve ser 'stage' ou 'prod'.");
   for (const [nome, valor] of [['TRANSPORTADORA_CNPJ', config.transportadoraCnpj], ['REMETENTE_CNPJ', config.remetenteCnpj]]) {
     if (!/^\d{14}$/.test(valor)) throw new Error(`${nome} deve conter 14 dígitos, somente números`);
   }
+}
+
+function destino() {
+  const oficial = URLS[config.ambiente];
+  const alternativa = env.ARCO_API_URL;
+  if (!alternativa || alternativa === oficial) return oficial;
+  const mockLocal = /^https:\/\/(?:localhost|host\.docker\.internal)(?::[0-9]{1,5})?\/v2\/tracking\/events$/;
+  if (config.apiKey === 'mock-key' && alternativa === alternativa.trim() && mockLocal.test(alternativa)) return alternativa;
+  throw new Error('ARCO_API_URL deve corresponder ao ambiente ou usar o mock HTTPS local com a chave fictícia mock-key.');
 }
 
 // Datas em ISO 8601 UTC (sufixo Z), sem milissegundos.
@@ -68,7 +77,7 @@ const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function enviar(url, payload) {
   for (let tentativa = 1; tentativa <= MAX_TENTATIVAS; tentativa++) {
-    let resp, corpo;
+    let resp;
     try {
       resp = await fetch(url, {
         method: 'POST',
@@ -77,36 +86,34 @@ async function enviar(url, payload) {
         redirect: 'manual',
         signal: AbortSignal.timeout(TIMEOUT_MS),
       });
-      corpo = await resp.text();
+      await resp.arrayBuffer();
     } catch (err) {
       console.error(`[AVISO] Falha de rede (tentativa ${tentativa}/${MAX_TENTATIVAS}): ${err.message}`);
       if (tentativa === MAX_TENTATIVAS) throw err;
       await esperar(1000 * 2 ** (tentativa - 1));
       continue;
     }
-    if (resp.status === 202) return { status: resp.status, corpo };
     if (resp.status >= 500 && tentativa < MAX_TENTATIVAS) {
       console.error(`[AVISO] HTTP ${resp.status} (tentativa ${tentativa}/${MAX_TENTATIVAS}); nova tentativa em ${2 ** (tentativa - 1)}s`);
       await esperar(1000 * 2 ** (tentativa - 1));
       continue;
     }
-    return { status: resp.status, corpo }; // 401/422 e demais 4xx: não repetir sem corrigir
+    return resp.status; // 401/422 e demais 4xx: não repetir sem corrigir
   }
 }
 
 (async () => {
   try {
     validarConfig();
-    const url = env.ARCO_API_URL || URLS[config.ambiente];
-    if (new URL(url).protocol !== 'https:') throw new Error('Use uma URL HTTPS.');
+    const url = destino();
     const payload = montarPayload();
-    console.log(`[INFO] Ambiente: ${config.ambiente} | NF: ${payload.nota_fiscal} | codigo_status: ${payload.codigo_status}`);
+    console.log(`[INFO] Ambiente: ${config.ambiente}`);
     console.log(`[INFO] POST ${url}`);
-    const { status, corpo } = await enviar(url, payload);
+    const status = await enviar(url, payload);
     if (status === 202) {
-      console.log(`[SUCESSO] Evento aceito (HTTP ${status}). Resposta: ${corpo}`);
+      console.log(`[SUCESSO] Evento aceito (HTTP ${status}).`);
     } else {
-      console.error(`[ERRO] HTTP ${status}. Resposta: ${corpo}`);
+      console.error(`[ERRO] HTTP ${status}.`);
       if (status === 401 || status === 403) console.error('[DICA] Verifique ARCO_API_KEY e se a chave pertence ao ambiente escolhido.');
       if (status === 422) console.error('[DICA] Corrija o payload (campos obrigatórios, datas com Z/offset, CNPJ com 14 dígitos, códigos 00–99).');
       process.exit(1);

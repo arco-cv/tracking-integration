@@ -1,0 +1,20 @@
+name: Validação da documentação
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  occurrence-codes:
+    name: Paridade da tabela PROCEDA/OCOREN
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+      - run: python3 scripts/check_occurrence_codes.py

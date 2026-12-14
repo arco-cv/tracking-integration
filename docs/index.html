@@ -198,7 +198,7 @@ Stage · JSON · x-api-key</code></pre>
   ]
 }</code></pre>
       </details>
-      <pre tabindex="0" aria-label="Comando cURL"><code id="curl-command">curl -i --max-time 30 --proto '=https' -X POST \
+      <pre tabindex="0" aria-label="Comando cURL"><code id="curl-command">curl -sS -o /dev/null -w 'HTTP %{http_code}\n' --max-time 30 --proto '=https' -X POST \
   "https://supply-api-gw.stage.arcocv.co/v2/tracking/events" \
   -H "Content-Type: application/json" \
   -H "x-api-key: $ARCO_API_KEY" \
@@ -296,7 +296,7 @@ Stage · JSON · x-api-key</code></pre>
       <tr><td><code>202</code></td><td>Accepted — requisição recebida; processamento assíncrono.</td><td>A mensagem entrou na fila. O processamento ocorre depois do aceite. Não reenvie por causa do 202.</td></tr>
       <tr><td><code>401</code></td><td>Unauthorized — chave ausente, inválida ou de outro ambiente.</td><td>Verifique o header <code>x-api-key</code> e se a chave corresponde ao ambiente (stage × prod). <strong>Não repita automaticamente.</strong></td></tr>
       <tr><td><code>403</code></td><td>Acesso recusado pelo gateway.</td><td>Confira a URL e o método POST. Se estiverem corretos, confirme o acesso ao ambiente com o suporte.</td></tr>
-      <tr><td><code>422</code></td><td>Unprocessable Entity — campo obrigatório ausente ou valor inválido.</td><td>Registre o corpo da resposta, corrija o payload (veja o checklist abaixo) e reenvie. <strong>Não repita sem corrigir.</strong></td></tr>
+      <tr><td><code>422</code></td><td>Unprocessable Entity — campo obrigatório ausente ou valor inválido.</td><td>Consulte o checklist abaixo, corrija o payload e reenvie. <strong>Não repita sem corrigir.</strong></td></tr>
       <tr><td><code>500</code></td><td>Internal Server Error — falha inesperada no servidor.</td><td>Se sua integração puder tratar duplicatas, use <em>backoff</em> exponencial (três tentativas no total, com esperas de 1 s e 2 s). Persistindo, acione o <a href="#suporte">suporte</a> informando data/hora e <code>nota_fiscal</code>.</td></tr>
       <tr><td><code>503</code></td><td>Endpoint temporariamente indisponível.</td><td>Siga a mesma política de reenvio de outros erros 5xx.</td></tr>
       <tr><td>Timeout / falha de rede</td><td>Sem resposta.</td><td>O servidor pode ter recebido a mensagem. Confirme o resultado antes de reenviar se sua integração não puder tratar duplicatas.</td></tr>
@@ -304,6 +304,7 @@ Stage · JSON · x-api-key</code></pre>
   </table></div>
   <h3>Checklist para erro 422</h3>
   <p>Leia <code>errors[]</code> no JSON de resposta. Cada item traz <code>loc</code> (caminho do campo), <code>type</code> (tipo do erro) e <code>msg</code> (motivo). Exemplo de caminho: <code>["events", 0, "codigo"]</code>. O campo <code>input</code>, quando presente, contém o valor recebido.</p>
+  <p>Para diagnosticar, consulte a resposta em uma ferramenta de acesso restrito. Em logs, registre o status HTTP, o <code>X-Transaction-ID</code> quando disponível e os campos <code>errors[].loc</code> e <code>errors[].type</code> necessários. Omita o payload, o corpo completo da resposta e <code>errors[].input</code>. A mensagem <code>msg</code> também pode conter valores enviados.</p>
   <ul>
     <li>Todos os campos obrigatórios estão presentes e não vazios?</li>
     <li>Todas as datas possuem <code>Z</code> ou offset <code>±HH:MM</code>?</li>
@@ -321,7 +322,7 @@ Stage · JSON · x-api-key</code></pre>
     <li><strong>Um envio por NF:</strong> cada requisição refere-se a uma única Nota Fiscal. Se a ocorrência não aparecer no rastreamento, confira o número e o remetente. Informe o identificador da transação ao suporte antes de repetir um envio já aceito.</li>
     <li><strong>Ordene os eventos</strong> por <code>data_hora</code> e use o relógio e o fuso corretos (sincronize os servidores via NTP).</li>
     <li><strong>Defina timeout</strong> de requisição (sugestão: 30 s) e implemente <em>retry</em> com <em>backoff</em> somente para 5xx e falhas de rede, quando o risco de duplicata estiver tratado. A API não oferece garantia pública de idempotência.</li>
-    <li><strong>Registre em log</strong> a <code>nota_fiscal</code>, o status HTTP e o <code>X-Transaction-ID</code> quando disponível. O corpo de erro pode ecoar valores enviados em <code>input</code>.</li>
+    <li><strong>Registre em log</strong> o status HTTP e o <code>X-Transaction-ID</code> quando disponível. Use o checklist de 422 para selecionar os dados de diagnóstico.</li>
     <li><strong>Valide o payload</strong> antes de enviar, usando as <a href="#formato">regras de formato</a>.</li>
     <li><strong>Proteja a chave de API</strong> em cofre de segredos e restrinja o acesso ao serviço que realiza os envios.</li>
     <li>Para homologar com Postman ou Insomnia, importe o <a href="openapi.yaml" download>arquivo OpenAPI</a> e selecione stage.</li>
@@ -333,7 +334,7 @@ Stage · JSON · x-api-key</code></pre>
   <p>PROCEDA/OCOREN é o padrão brasileiro de ocorrências logísticas. Use estes códigos em <code>codigo_status</code> e <code>events[].codigo</code>. A tabela também está disponível em <a href="ocoren_code_status.csv">CSV</a>.</p>
   <div class="tbl-wrap"><table>
     <thead><tr><th scope="col">Código</th><th scope="col">Descrição</th></tr></thead>
-    <tbody>
+    <tbody id="ocorrencias-codigos">
             <tr><td><code>00</code></td><td>Processo de Transporte já Iniciado</td></tr>
             <tr><td><code>01</code></td><td>Entrega Realizada Normalmente</td></tr>
             <tr><td><code>02</code></td><td>Entrega Fora da Data Programada</td></tr>
@@ -440,7 +441,7 @@ Stage · JSON · x-api-key</code></pre>
 
 <section class="card" id="codigo-exemplo">
   <h2>Exemplos de código</h2>
-  <p>Todos os exemplos enviam o mesmo <a href="#exemplo">arquivo <code>payload.json</code></a> para stage. Carregue a chave de homologação na variável <code>ARCO_API_KEY</code>. Cada execução faz um envio e exibe o status e o corpo da resposta.</p>
+  <p>Todos os exemplos enviam o mesmo <a href="#exemplo">arquivo <code>payload.json</code></a> para stage. Carregue a chave de homologação na variável <code>ARCO_API_KEY</code>. Cada execução faz um envio e exibe o status HTTP.</p>
   <details class="language-example" id="exemplo-node">
     <summary>Node.js</summary>
     <p>Use Node.js 18 ou superior. Salve o código como <code>example.js</code> ao lado de <code>payload.json</code> e execute <code>node example.js</code>.</p>
@@ -459,7 +460,7 @@ async function enviar() {
   });
 
   console.log(`HTTP ${resposta.status}`);
-  console.log(await resposta.text());
+  await resposta.arrayBuffer();
   if (resposta.status !== 202) process.exitCode = 1;
 }
 
@@ -489,7 +490,7 @@ try:
     )
     resposta = conexao.getresponse()
     print(f"HTTP {resposta.status}")
-    print(resposta.read().decode("utf-8", errors="replace"))
+    resposta.read()
     status = resposta.status
 finally:
     conexao.close()
@@ -529,7 +530,7 @@ if ($corpo === false) {
 }
 curl_close($curl);
 
-echo "HTTP $status", PHP_EOL, $corpo, PHP_EOL;
+echo "HTTP $status", PHP_EOL;
 exit($status === 202 ? 0 : 1);</code></pre>
   </details>
   <p>O repositório também tem exemplos com configuração por ambiente e reenvio opcional para <a href="https://github.com/arco-cv/tracking-integration/tree/main/nodejs">Node.js</a>, <a href="https://github.com/arco-cv/tracking-integration/tree/main/python">Python</a> e <a href="https://github.com/arco-cv/tracking-integration/tree/main/php">PHP</a>.</p>
