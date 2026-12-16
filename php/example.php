@@ -48,6 +48,9 @@ foreach (['ARCO_API_KEY' => $apiKey, 'TRANSPORTADORA_NOME' => $transpNome, 'TRAN
     if (!$v) { $faltando[] = $n; }
 }
 if ($faltando) { falhar('Variáveis de ambiente obrigatórias ausentes: ' . implode(', ', $faltando)); }
+if (preg_match('/[^\x21-\x7E]/', $apiKey)) {
+    falhar('ARCO_API_KEY deve conter somente caracteres ASCII visíveis, sem espaços ou quebras de linha.');
+}
 if (!isset(URLS[$ambiente])) { falhar("ARCO_ENV deve ser 'stage' ou 'prod'."); }
 foreach (['TRANSPORTADORA_CNPJ' => $transpCnpj, 'REMETENTE_CNPJ' => $remCnpj] as $n => $v) {
     if (!preg_match('/^\d{14}$/', $v)) { falhar("$n deve conter 14 dígitos, somente números"); }
@@ -86,6 +89,7 @@ echo "[INFO] POST $url\n";
 
 $status = 0;
 for ($t = 1; $t <= $maxTentativas; $t++) {
+    $transactionId = null;
     $ch = curl_init($url);
     curl_setopt_array($ch, [
         CURLOPT_POST           => true,
@@ -95,23 +99,31 @@ for ($t = 1; $t <= $maxTentativas; $t++) {
         CURLOPT_TIMEOUT        => TIMEOUT_S,
         CURLOPT_PROTOCOLS      => CURLPROTO_HTTPS,
         CURLOPT_FOLLOWLOCATION => false,
+        CURLOPT_HEADERFUNCTION => static function ($ch, string $linha) use (&$transactionId): int {
+            if (strncmp($linha, 'HTTP/', 5) === 0) {
+                $transactionId = null;
+            } elseif (stripos($linha, 'X-Transaction-ID:') === 0) {
+                $transactionId = trim(substr($linha, strlen('X-Transaction-ID:')));
+            }
+            return strlen($linha);
+        },
     ]);
     curl_exec($ch);
-    $erro = curl_error($ch);
     $status = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
     curl_close($ch);
 
     $transitorio = ($status === 0) || ($status >= 500);
     if ($status === 202 || !$transitorio || $t === $maxTentativas) { break; }
-    fwrite(STDERR, "[AVISO] " . ($status === 0 ? "Falha de rede: $erro" : "HTTP $status") . " (tentativa $t/" . $maxTentativas . "); nova tentativa em " . (2 ** ($t - 1)) . "s\n");
+    fwrite(STDERR, "[AVISO] " . ($status === 0 ? "Falha de rede antes do status HTTP" : "HTTP $status") . " (tentativa $t/" . $maxTentativas . "); nova tentativa em " . (2 ** ($t - 1)) . "s\n");
     sleep(2 ** ($t - 1));
 }
 
+if ($transactionId) { echo "X-Transaction-ID: $transactionId\n"; }
 if ($status === 202) {
     echo "[SUCESSO] Evento aceito (HTTP $status).\n";
     exit(0);
 }
-if ($status === 0) { falhar("Falha de rede: $erro"); }
+if ($status === 0) { falhar("Falha de rede antes de receber o status HTTP."); }
 fwrite(STDERR, "[ERRO] HTTP $status.\n");
 if ($status === 401 || $status === 403) { fwrite(STDERR, "[DICA] Verifique ARCO_API_KEY e se a chave pertence ao ambiente escolhido.\n"); }
 if ($status === 422) { fwrite(STDERR, "[DICA] Corrija o payload (campos obrigatórios, datas com Z/offset, CNPJ com 14 dígitos, códigos 00–99).\n"); }

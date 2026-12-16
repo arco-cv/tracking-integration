@@ -36,6 +36,7 @@ function validarConfig() {
   if (!config.remetenteCnpj) faltando.push('REMETENTE_CNPJ');
   if (!config.notaFiscal) faltando.push('NOTA_FISCAL');
   if (faltando.length) throw new Error(`Variáveis de ambiente obrigatórias ausentes: ${faltando.join(', ')}`);
+  if (/[^\x21-\x7E]/.test(config.apiKey)) throw new Error('ARCO_API_KEY deve conter somente caracteres ASCII visíveis, sem espaços ou quebras de linha.');
   if (!Object.hasOwn(URLS, config.ambiente)) throw new Error("ARCO_ENV deve ser 'stage' ou 'prod'.");
   for (const [nome, valor] of [['TRANSPORTADORA_CNPJ', config.transportadoraCnpj], ['REMETENTE_CNPJ', config.remetenteCnpj]]) {
     if (!/^\d{14}$/.test(valor)) throw new Error(`${nome} deve conter 14 dígitos, somente números`);
@@ -86,19 +87,20 @@ async function enviar(url, payload) {
         redirect: 'manual',
         signal: AbortSignal.timeout(TIMEOUT_MS),
       });
-      await resp.arrayBuffer();
-    } catch (err) {
-      console.error(`[AVISO] Falha de rede (tentativa ${tentativa}/${MAX_TENTATIVAS}): ${err.message}`);
-      if (tentativa === MAX_TENTATIVAS) throw err;
+    } catch {
+      if (tentativa === MAX_TENTATIVAS) throw new Error('Falha de rede antes de receber o status HTTP.');
+      console.error(`[AVISO] Falha de rede antes do status HTTP (tentativa ${tentativa}/${MAX_TENTATIVAS}).`);
       await esperar(1000 * 2 ** (tentativa - 1));
       continue;
     }
+    // O status já foi recebido. Uma falha ao descartar o corpo não muda a decisão de reenvio.
+    void resp.body?.cancel().catch(() => {});
     if (resp.status >= 500 && tentativa < MAX_TENTATIVAS) {
       console.error(`[AVISO] HTTP ${resp.status} (tentativa ${tentativa}/${MAX_TENTATIVAS}); nova tentativa em ${2 ** (tentativa - 1)}s`);
       await esperar(1000 * 2 ** (tentativa - 1));
       continue;
     }
-    return resp.status; // 401/422 e demais 4xx: não repetir sem corrigir
+    return { status: resp.status, transactionId: resp.headers.get('x-transaction-id') };
   }
 }
 
@@ -109,7 +111,8 @@ async function enviar(url, payload) {
     const payload = montarPayload();
     console.log(`[INFO] Ambiente: ${config.ambiente}`);
     console.log(`[INFO] POST ${url}`);
-    const status = await enviar(url, payload);
+    const { status, transactionId } = await enviar(url, payload);
+    if (transactionId) console.log(`X-Transaction-ID: ${transactionId}`);
     if (status === 202) {
       console.log(`[SUCESSO] Evento aceito (HTTP ${status}).`);
     } else {

@@ -198,11 +198,22 @@ Stage · JSON · x-api-key</code></pre>
   ]
 }</code></pre>
       </details>
-      <pre tabindex="0" aria-label="Comando cURL"><code id="curl-command">curl -sS -o /dev/null -w 'HTTP %{http_code}\n' --max-time 30 --proto '=https' -X POST \
-  "https://supply-api-gw.stage.arcocv.co/v2/tracking/events" \
-  -H "Content-Type: application/json" \
-  -H "x-api-key: $ARCO_API_KEY" \
-  -d @payload.json</code></pre>
+      <p>Use cURL 7.84 ou superior para exibir o <code>X-Transaction-ID</code> junto ao status HTTP.</p>
+      <pre tabindex="0" aria-label="Comando cURL"><code id="curl-command">(
+  export LC_ALL=C
+  case "$ARCO_API_KEY" in
+    ''|*[![:graph:]]*)
+      printf '%s\n' 'ARCO_API_KEY deve conter somente caracteres ASCII visíveis.' &gt;&amp;2
+      exit 1
+      ;;
+  esac
+  curl -sS -o /dev/null -w 'HTTP %{http_code}\nX-Transaction-ID: %header{x-transaction-id}\n' \
+    --max-time 30 --proto '=https' -X POST \
+    "https://supply-api-gw.stage.arcocv.co/v2/tracking/events" \
+    -H "Content-Type: application/json" \
+    -H "x-api-key: $ARCO_API_KEY" \
+    -d @payload.json
+)</code></pre>
       <p>Se preferir, use o mesmo JSON com um dos <a href="#codigo-exemplo">exemplos completos em Node.js, Python ou PHP</a> abaixo.</p>
     </li>
     <li>
@@ -446,16 +457,19 @@ Stage · JSON · x-api-key</code></pre>
 
 <section class="card" id="codigo-exemplo">
   <h2>Exemplos de código</h2>
-  <p>Todos os exemplos enviam o mesmo <a href="#exemplo">arquivo <code>payload.json</code></a> para stage. Carregue a chave de homologação na variável <code>ARCO_API_KEY</code>. Cada execução faz um envio e exibe o status HTTP.</p>
+  <p>Todos os exemplos enviam o mesmo <a href="#exemplo">arquivo <code>payload.json</code></a> para stage. Carregue a chave de homologação na variável <code>ARCO_API_KEY</code>. Cada execução exibe o status HTTP e o <code>X-Transaction-ID</code>, quando disponível.</p>
   <details class="language-example" id="exemplo-node">
     <summary>Node.js</summary>
     <p>Use Node.js 18 ou superior. Salve o código como <code>example.js</code> ao lado de <code>payload.json</code> e execute <code>node example.js</code>.</p>
     <pre tabindex="0" aria-label="Código em Node.js"><code id="codigo-node">const { readFileSync } = require('node:fs');
 
-async function enviar() {
-  const chave = process.env.ARCO_API_KEY;
-  if (!chave) throw new Error('Defina ARCO_API_KEY com a chave de stage.');
+const chave = process.env.ARCO_API_KEY;
+if (!chave || /[^\x21-\x7E]/.test(chave)) {
+  console.error('Defina ARCO_API_KEY com uma chave de stage sem espaços ou quebras de linha.');
+  process.exit(1);
+}
 
+async function enviar() {
   const resposta = await fetch('https://supply-api-gw.stage.arcocv.co/v2/tracking/events', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'x-api-key': chave },
@@ -464,13 +478,15 @@ async function enviar() {
     signal: AbortSignal.timeout(30_000)
   });
 
-  console.log(`HTTP ${resposta.status}`);
-  await resposta.arrayBuffer();
+  console.log('HTTP', resposta.status);
+  const transactionId = resposta.headers.get('X-Transaction-ID');
+  if (transactionId) console.log('X-Transaction-ID:', transactionId);
+  void resposta.body?.cancel().catch(() =&gt; {});
   if (resposta.status !== 202) process.exitCode = 1;
 }
 
-enviar().catch((erro) =&gt; {
-  console.error(erro.message);
+enviar().catch(() =&gt; {
+  console.error('Falha no envio antes de receber o status HTTP. Confira o payload.json e a conexão.');
   process.exitCode = 1;
 });</code></pre>
   </details>
@@ -478,13 +494,14 @@ enviar().catch((erro) =&gt; {
     <summary>Python</summary>
     <p>Use Python 3.8 ou superior. Salve o código como <code>example.py</code> ao lado de <code>payload.json</code> e execute <code>python3 example.py</code>.</p>
     <pre tabindex="0" aria-label="Código em Python"><code id="codigo-python">import os
+import re
 import sys
-from http.client import HTTPSConnection
+from http.client import HTTPException, HTTPSConnection
 from pathlib import Path
 
 chave = os.environ.get("ARCO_API_KEY")
-if not chave:
-    sys.exit("Defina ARCO_API_KEY com a chave de stage.")
+if not chave or not re.fullmatch(r"[\x21-\x7E]+", chave):
+    sys.exit("Defina ARCO_API_KEY com uma chave de stage sem espaços ou quebras de linha.")
 
 payload = Path("payload.json").read_bytes()
 conexao = HTTPSConnection("supply-api-gw.stage.arcocv.co", timeout=30)
@@ -494,9 +511,13 @@ try:
         headers={"Content-Type": "application/json", "x-api-key": chave},
     )
     resposta = conexao.getresponse()
-    print(f"HTTP {resposta.status}")
-    resposta.read()
     status = resposta.status
+    print(f"HTTP {status}")
+    transaction_id = resposta.getheader("X-Transaction-ID")
+    if transaction_id:
+        print(f"X-Transaction-ID: {transaction_id}")
+except (OSError, HTTPException):
+    sys.exit("Falha de rede antes de receber o status HTTP.")
 finally:
     conexao.close()
 
@@ -507,8 +528,8 @@ sys.exit(0 if status == 202 else 1)</code></pre>
     <p>Use PHP 7.4 ou superior com a extensão cURL. Salve o código como <code>example.php</code> ao lado de <code>payload.json</code> e execute <code>php example.php</code>.</p>
     <pre tabindex="0" aria-label="Código em PHP"><code id="codigo-php">&lt;?php
 $chave = getenv('ARCO_API_KEY');
-if (!$chave) {
-    fwrite(STDERR, "Defina ARCO_API_KEY com a chave de stage.\n");
+if (!$chave || preg_match('/[^\x21-\x7E]/', $chave)) {
+    fwrite(STDERR, "Defina ARCO_API_KEY com uma chave de stage sem espaços ou quebras de linha.\n");
     exit(1);
 }
 
@@ -518,24 +539,35 @@ if ($payload === false) {
 }
 
 $curl = curl_init('https://supply-api-gw.stage.arcocv.co/v2/tracking/events');
+$transactionId = null;
 curl_setopt_array($curl, [
     CURLOPT_POST =&gt; true,
     CURLOPT_POSTFIELDS =&gt; $payload,
     CURLOPT_HTTPHEADER =&gt; ['Content-Type: application/json', "x-api-key: $chave"],
     CURLOPT_RETURNTRANSFER =&gt; true,
     CURLOPT_TIMEOUT =&gt; 30,
+    CURLOPT_HEADERFUNCTION =&gt; static function ($curl, string $linha) use (&amp;$transactionId): int {
+        if (strncmp($linha, 'HTTP/', 5) === 0) {
+            $transactionId = null;
+        } elseif (stripos($linha, 'X-Transaction-ID:') === 0) {
+            $transactionId = trim(substr($linha, strlen('X-Transaction-ID:')));
+        }
+        return strlen($linha);
+    },
 ]);
 
-$corpo = curl_exec($curl);
+curl_exec($curl);
 $status = curl_getinfo($curl, CURLINFO_HTTP_CODE);
-if ($corpo === false) {
-    fwrite(STDERR, curl_error($curl) . PHP_EOL);
-    curl_close($curl);
+curl_close($curl);
+if ($status === 0) {
+    fwrite(STDERR, 'Falha de rede antes de receber o status HTTP.' . PHP_EOL);
     exit(1);
 }
-curl_close($curl);
 
 echo "HTTP $status", PHP_EOL;
+if ($transactionId) {
+    echo "X-Transaction-ID: $transactionId", PHP_EOL;
+}
 exit($status === 202 ? 0 : 1);</code></pre>
   </details>
   <p>O repositório também tem exemplos com configuração por ambiente e reenvio opcional para <a href="https://github.com/arco-cv/tracking-integration/tree/main/nodejs">Node.js</a>, <a href="https://github.com/arco-cv/tracking-integration/tree/main/python">Python</a> e <a href="https://github.com/arco-cv/tracking-integration/tree/main/php">PHP</a>.</p>

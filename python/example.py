@@ -40,6 +40,8 @@ def validar_config():
                                ("NOTA_FISCAL", NOTA_FISCAL)] if not v]
     if faltando:
         raise ValueError("Variáveis de ambiente obrigatórias ausentes: " + ", ".join(faltando))
+    if not re.fullmatch(r"[\x21-\x7E]+", API_KEY):
+        raise ValueError("ARCO_API_KEY deve conter somente caracteres ASCII visíveis, sem espaços ou quebras de linha.")
     if ambiente not in URLS:
         raise ValueError("ARCO_ENV deve ser 'stage' ou 'prod'.")
     for nome, valor in [("TRANSPORTADORA_CNPJ", TRANSPORTADORA_CNPJ), ("REMETENTE_CNPJ", REMETENTE_CNPJ)]:
@@ -93,28 +95,29 @@ class SemRedirecionamento(urllib.request.HTTPRedirectHandler):
 
 
 def enviar(url, payload):
-    """Retorna o status HTTP. Repete apenas em falha de rede ou HTTP >= 500."""
+    """Retorna status e identificador. Repete falhas de rede antes do status ou HTTP 5xx."""
     opener = urllib.request.build_opener(SemRedirecionamento())
     dados = json.dumps(payload).encode("utf-8")
     for tentativa in range(1, MAX_TENTATIVAS + 1):
         req = urllib.request.Request(url, data=dados, method="POST",
                                      headers={"Content-Type": "application/json", "x-api-key": API_KEY})
         try:
-            with opener.open(req, timeout=TIMEOUT_S) as resp:
-                resp.read()
-                return resp.status
-        except urllib.error.HTTPError as e:
-            e.close()
-            if e.code >= 500 and tentativa < MAX_TENTATIVAS:
-                print(f"[AVISO] HTTP {e.code} (tentativa {tentativa}/{MAX_TENTATIVAS}); nova tentativa em {2 ** (tentativa - 1)}s", file=sys.stderr)
-                time.sleep(2 ** (tentativa - 1))
-                continue
-            return e.code  # 401/422 e demais 4xx: não repetir sem corrigir
-        except (urllib.error.URLError, TimeoutError) as e:
-            print(f"[AVISO] Falha de rede (tentativa {tentativa}/{MAX_TENTATIVAS}): {e}", file=sys.stderr)
+            resposta = opener.open(req, timeout=TIMEOUT_S)
+        except urllib.error.HTTPError as erro_http:
+            resposta = erro_http
+        except (urllib.error.URLError, TimeoutError, ConnectionError):
             if tentativa == MAX_TENTATIVAS:
-                raise
+                raise RuntimeError("Falha de rede antes de receber o status HTTP.") from None
+            print(f"[AVISO] Falha de rede antes do status HTTP (tentativa {tentativa}/{MAX_TENTATIVAS}).", file=sys.stderr)
             time.sleep(2 ** (tentativa - 1))
+            continue
+        with resposta:
+            status = resposta.getcode()
+            transaction_id = resposta.headers.get("X-Transaction-ID")
+        if status < 500 or tentativa == MAX_TENTATIVAS:
+            return status, transaction_id
+        print(f"[AVISO] HTTP {status} (tentativa {tentativa}/{MAX_TENTATIVAS}); nova tentativa em {2 ** (tentativa - 1)}s", file=sys.stderr)
+        time.sleep(2 ** (tentativa - 1))
 
 
 def main():
@@ -124,10 +127,12 @@ def main():
         payload = montar_payload()
         print(f"[INFO] Ambiente: {ambiente}")
         print(f"[INFO] POST {url}")
-        status = enviar(url, payload)
+        status, transaction_id = enviar(url, payload)
     except Exception as e:  # noqa: BLE001
         print(f"[ERRO] {e}", file=sys.stderr)
         return 1
+    if transaction_id:
+        print(f"X-Transaction-ID: {transaction_id}")
     if status == 202:
         print(f"[SUCESSO] Evento aceito (HTTP {status}).")
         return 0

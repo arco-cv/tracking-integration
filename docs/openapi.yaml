@@ -299,7 +299,7 @@ components:
           allOf: [{ $ref: '#/components/schemas/DateTimeTZ' }]
         transportadora: { type: string, description: Nome da transportadora, example: TRANSPORTADORA EXEMPLO LTDA }
         cnpj_transportadora: { $ref: '#/components/schemas/Cnpj' }
-        nota_fiscal: { type: string, description: Número da Nota Fiscal como texto. O ST normaliza zeros à esquerda na busca., example: '123456' }
+        nota_fiscal: { type: string, minLength: 1, description: Número da Nota Fiscal como texto. O ST normaliza zeros à esquerda na busca., example: '123456' }
         emissao_conhecimento:
           description: Data e hora de emissão do CT-e.
           allOf: [{ $ref: '#/components/schemas/DateTimeTZ' }]
