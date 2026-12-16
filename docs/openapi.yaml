@@ -8,13 +8,21 @@ info:
 servers:
   - url: https://supply-api-gw.stage.arcocv.co
     description: Stage (homologação)
+    x-swagger-key-check: true
   - url: https://tracking.arcoeducacao.com.br
     description: Produção
 security:
   - ApiKeyAuth: []
+tags:
+  - name: Ocorrências de rastreamento
+    description: Envio de ocorrências vinculadas a uma Nota Fiscal.
+  - name: Mapeamento de ocorrências
+    description: Sugestões de correspondência entre códigos da transportadora e o PROCEDA/OCOREN.
 paths:
   /v2/tracking/events:
     post:
+      tags:
+        - Ocorrências de rastreamento
       summary: Envia as ocorrências de uma Nota Fiscal
       operationId: postTrackingEvents
       description: |
@@ -72,6 +80,69 @@ paths:
           description: Internal Server Error — falha inesperada durante a recepção.
         '503':
           description: Endpoint temporariamente indisponível.
+  /v2/tracking/occurrence-mappings/suggestions:
+    post:
+      tags:
+        - Mapeamento de ocorrências
+      summary: Sugere códigos PROCEDA para ocorrências da transportadora
+      operationId: suggestOccurrenceMappings
+      description: |
+        Envie de 1 a 100 ocorrências como JSON. O código original deve ser texto e é
+        devolvido sem alterações. A sugestão usa a descrição de origem para buscar
+        um rótulo PROCEDA/OCOREN equivalente, ignorando diferenças de caixa,
+        acentuação, pontuação e espaçamento. Casos ambíguos ou sem correspondência
+        segura exigem revisão. A operação não cadastra nem envia ocorrências.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OccurrenceMappingRequest'
+            example:
+              ocorrencias:
+                - { codigo_origem: '001', descricao_origem: Entrega realizada normalmente }
+                - { codigo_origem: '40', descricao_origem: Em rota }
+                - { codigo_origem: 'A09', descricao_origem: Aeroporto fechado }
+      responses:
+        '200':
+          description: Lista analisada. Cada entrada tem um resultado, na ordem original.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OccurrenceMappingResponse'
+              example:
+                resultados:
+                  - codigo_origem: '001'
+                    descricao_origem: Entrega realizada normalmente
+                    situacao: SUGERIDO
+                    sugestao: { codigo_proceda: '01', descricao_proceda: Entrega Realizada Normalmente }
+                  - codigo_origem: '40'
+                    descricao_origem: Em rota
+                    situacao: REVISAO_MANUAL
+                    sugestao: null
+                    motivo_codigo: SEM_CORRESPONDENCIA
+                    motivo: Não foi encontrada uma correspondência segura no PROCEDA para esta descrição.
+                  - codigo_origem: 'A09'
+                    descricao_origem: Aeroporto fechado
+                    situacao: REVISAO_MANUAL
+                    sugestao: null
+                    motivo_codigo: AMBIGUIDADE
+                    motivo: Mais de um código PROCEDA é plausível para esta descrição.
+                    candidatos:
+                      - { codigo_proceda: '40', descricao_proceda: Aeroporto fechado na origem }
+                      - { codigo_proceda: '48', descricao_proceda: Aeroporto fechado no destino }
+        '401':
+          description: Chave de API ausente ou inválida.
+        '403':
+          description: Acesso recusado pelo gateway. Confira a chave e o ambiente.
+        '422':
+          description: O JSON ou os campos da lista não atendem ao contrato.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationError'
+        '500':
+          description: Falha inesperada ao analisar o mapeamento.
 components:
   securitySchemes:
     ApiKeyAuth:
@@ -79,6 +150,67 @@ components:
       in: header
       name: x-api-key
   schemas:
+    SourceOccurrence:
+      type: object
+      additionalProperties: false
+      required: [codigo_origem, descricao_origem]
+      properties:
+        codigo_origem: { type: string, minLength: 1, maxLength: 64, pattern: '\S', example: '001' }
+        descricao_origem: { type: string, minLength: 1, maxLength: 256, pattern: '\S', example: Entrega realizada normalmente }
+    OccurrenceMappingRequest:
+      type: object
+      additionalProperties: false
+      required: [ocorrencias]
+      properties:
+        ocorrencias:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/SourceOccurrence'
+    ProcedaMappingCandidate:
+      type: object
+      required: [codigo_proceda, descricao_proceda]
+      properties:
+        codigo_proceda:
+          $ref: '#/components/schemas/Codigo'
+        descricao_proceda: { type: string }
+    OccurrenceMappingResult:
+      type: object
+      required: [codigo_origem, descricao_origem, situacao, sugestao]
+      properties:
+        codigo_origem: { type: string }
+        descricao_origem: { type: string }
+        situacao: { type: string, enum: [SUGERIDO, REVISAO_MANUAL] }
+        sugestao:
+          type: object
+          nullable: true
+          description: Código sugerido. Fica nulo quando a situação é REVISAO_MANUAL.
+          required: [codigo_proceda, descricao_proceda]
+          properties:
+            codigo_proceda:
+              $ref: '#/components/schemas/Codigo'
+            descricao_proceda: { type: string }
+        motivo_codigo:
+          type: string
+          enum: [SEM_CORRESPONDENCIA, AMBIGUIDADE]
+          description: Preenchido nos casos de revisão manual.
+        motivo: { type: string, description: Motivo da revisão manual. }
+        candidatos:
+          type: array
+          description: Correspondências possíveis quando o motivo é AMBIGUIDADE.
+          items:
+            $ref: '#/components/schemas/ProcedaMappingCandidate'
+    OccurrenceMappingResponse:
+      type: object
+      required: [resultados]
+      properties:
+        resultados:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/OccurrenceMappingResult'
     ValidationError:
       type: object
       required: [message, documentation, errors]

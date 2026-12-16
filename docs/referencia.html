@@ -22,6 +22,18 @@
     }
     .swagger-ui .info .title { font-size: 1.875rem; font-weight: 600; letter-spacing: -.025em; }
     .swagger-ui :is(code, pre, .opblock-summary-path) { font-family: var(--font-code); }
+    .swagger-ui .try-out.swagger-key-check {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 6px;
+      min-width: 0;
+    }
+    .swagger-ui .swagger-key-check small {
+      max-width: min(100%, 32ch);
+      color: var(--body-text);
+      text-align: right;
+    }
   </style>
 <link rel="stylesheet" href="aparencia.css">
 </head>
@@ -36,7 +48,7 @@
   </header>
   <main aria-label="Referência da API">
     <div class="reference-intro">
-      <p>Consulte os campos e as respostas da API abaixo. Para testar um envio, use o cURL ou importe o OpenAPI no Postman ou no Insomnia.</p>
+      <p>Para testar um envio ou consultar o de/para, selecione Stage (homologação) e informe a chave <code>x-api-key</code> em <strong>Authorize</strong>. O Swagger verifica a chave antes de liberar <strong>Try it out</strong>. Preencha os dados e clique em <strong>Execute</strong>.</p>
       <div class="reference-actions">
         <a class="material-button material-button-outlined" href="index.html#exemplo">Ver exemplo cURL</a>
         <a class="material-button material-button-outlined" href="openapi.yaml" download>Baixar OpenAPI</a>
@@ -56,13 +68,126 @@
     updateSwaggerTheme();
     colorScheme.addEventListener('change', updateSwaggerTheme);
 
+    const trackingPath = '/v2/tracking/events';
+    const mappingPath = '/v2/tracking/occurrence-mappings/suggestions';
+
+    async function verifyApiKey(url, key) {
+      if (typeof key !== 'string' || !key.trim()) return false;
+      try {
+        const response = await fetch(url, {
+          method: 'HEAD',
+          headers: { 'x-api-key': key },
+          cache: 'no-store',
+          redirect: 'error',
+          signal: AbortSignal.timeout(10000)
+        });
+        return response.status === 204;
+      } catch {
+        return false;
+      }
+    }
+
+    async function verifyBeforeSending(request) {
+      if (request.method?.toUpperCase() !== 'POST') return request;
+      const url = new URL(request.url);
+      if (url.pathname !== trackingPath && url.pathname !== mappingPath) return request;
+      const key = Object.entries(request.headers ?? {}).find(
+        ([name]) => name.toLowerCase() === 'x-api-key'
+      )?.[1];
+      if (!await verifyApiKey(new URL(trackingPath, url), key)) {
+        throw new Error('Não foi possível confirmar a chave de API neste ambiente. Confira a chave e tente novamente.');
+      }
+      return request;
+    }
+
+    function requireApiKey(system) {
+      const { React, getStore, authSelectors, oas3Selectors, specSelectors } = system;
+      const listeners = new Set();
+      let currentKey;
+      let currentServer;
+      let verification = 0;
+      let status = 'missing';
+
+      function setStatus(next) {
+        status = next;
+        listeners.forEach(listener => listener());
+      }
+
+      function subscribe(listener) {
+        listeners.add(listener);
+        return () => listeners.delete(listener);
+      }
+
+      function useKeyStatus() {
+        return React.useSyncExternalStore(subscribe, () => status);
+      }
+
+      function checkAuthorization() {
+        const servers = specSelectors.specJson().get('servers');
+        const selected = oas3Selectors.selectedServer();
+        const server = selected ? servers?.find(item => item.get('url') === selected) : servers?.first();
+        const key = authSelectors.authorized().getIn(['ApiKeyAuth', 'value']);
+        if (server === currentServer && key === currentKey) return;
+        currentServer = server;
+        currentKey = key;
+        const check = ++verification;
+        if (!server?.get('x-swagger-key-check')) {
+          setStatus('unavailable');
+        } else if (typeof key !== 'string' || !key.trim()) {
+          setStatus('missing');
+        } else {
+          setStatus('checking');
+          verifyApiKey(new URL(trackingPath, server.get('url')), key).then(valid => {
+            if (check === verification) {
+              setStatus(valid ? 'valid' : 'unverified');
+            }
+          });
+        }
+      }
+
+      const hints = {
+        missing: 'Informe a chave de homologação em Authorize.',
+        checking: 'Verificando a chave de API…',
+        unverified: 'Não foi possível confirmar a chave. Confira o ambiente e a chave em Authorize.',
+        unavailable: 'Selecione Stage (homologação) para testar no Swagger.'
+      };
+
+      return {
+        wrapComponents: {
+          TryItOutButton: Original => function TryItOutButton(props) {
+            const keyStatus = useKeyStatus();
+            React.useEffect(() => {
+              checkAuthorization();
+              return getStore().subscribe(checkAuthorization);
+            }, []);
+            if (keyStatus === 'valid') {
+              return React.createElement(Original, props);
+            }
+            return React.createElement('div', { className: 'try-out swagger-key-check' },
+              props.enabled ? React.createElement(Original, props) : React.createElement('button', {
+                className: 'btn try-out__btn',
+                type: 'button',
+                disabled: true
+              }, 'Try it out'),
+              React.createElement('small', { role: 'status' }, hints[keyStatus]));
+          },
+          execute: Original => function Execute(props) {
+            const keyStatus = useKeyStatus();
+            return React.createElement(Original, { ...props, disabled: props.disabled || keyStatus !== 'valid' });
+          }
+        }
+      };
+    }
+
     if (typeof SwaggerUIBundle === 'function') {
       SwaggerUIBundle({
-        url: 'openapi.yaml',
+        url: 'openapi.yaml?v=2.1.0-mapeamento',
         dom_id: '#swagger-ui',
         deepLinking: true,
         docExpansion: 'full',
-        supportedSubmitMethods: [],
+        supportedSubmitMethods: ['post'],
+        plugins: [requireApiKey],
+        requestInterceptor: verifyBeforeSending,
         validatorUrl: null,
         persistAuthorization: false
       });

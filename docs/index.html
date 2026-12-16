@@ -244,6 +244,10 @@ Stage · JSON · x-api-key</code></pre>
   <div class="endpoint-row"><span class="method">POST</span><span class="url">/v2/tracking/events</span></div>
   <p style="margin-top:12px">Headers para o envio: <code>Content-Type: application/json</code> e <code>x-api-key</code>. Corpo em UTF-8.</p>
   <p>Cada requisição representa <strong>uma Nota Fiscal</strong> e deve conter o status atual e a lista de eventos (<code>events</code>) daquela NF.</p>
+  <h3>Mapeamento de ocorrências</h3>
+  <div class="endpoint-row"><span class="method">POST</span><span class="url">/v2/tracking/occurrence-mappings/suggestions</span></div>
+  <p>Envie os códigos e as descrições da sua tabela para receber sugestões PROCEDA/OCOREN. Revise os itens sinalizados antes de usar os códigos no envio de eventos.</p>
+  <p><a href="referencia.html#/Mapeamento%20de%20ocorr%C3%AAncias/suggestOccurrenceMappings">Testar mapeamento no Swagger</a></p>
 </section>
 
 <section class="card" id="formato">

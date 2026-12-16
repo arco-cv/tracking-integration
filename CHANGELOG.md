@@ -8,6 +8,7 @@
 - Seções: visão geral, início rápido, ambientes, regras de formato, tratamento de erros (checklist 422), boas práticas e suporte.
 - Exemplo em cURL e payloads de chegada ao destino e coleta.
 - Referência da API em Swagger UI, gerada de `docs/openapi.yaml` (OpenAPI 3.0).
+- Endpoint de sugestão de de/para PROCEDA/OCOREN por descrição, com indicação de revisão manual para casos ambíguos ou sem correspondência segura.
 - Exemplos Node.js/Python/PHP: configuração por variáveis de ambiente, datas dinâmicas, timeout, retry opcional com backoff (5xx/rede), mensagens de erro orientativas e URL de stage em HTTPS.
 ### Corrigido
 - Exemplo com `codigo: "40"` rotulado "EM ROTA" (no padrão PROCEDA, `40` = "Aeroporto fechado na origem"); os exemplos agora usam `00` e `98`.
