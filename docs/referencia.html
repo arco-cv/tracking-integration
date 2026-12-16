@@ -48,7 +48,7 @@
   </header>
   <main aria-label="Referência da API">
     <div class="reference-intro">
-      <p>Para testar um envio ou consultar o de/para, selecione Stage (homologação) e informe a chave <code>x-api-key</code> em <strong>Authorize</strong>. O Swagger verifica a chave antes de liberar <strong>Try it out</strong>. Preencha os dados e clique em <strong>Execute</strong>.</p>
+      <p>Para testar um envio ou consultar o de/para, selecione Stage (homologação) e informe a chave <code>x-api-key</code> em <strong>Authorize</strong>. O Swagger libera <strong>Try it out</strong> quando o gateway retorna <code>204</code> para <code>HEAD /v2/tracking/events</code>. Preencha os dados e clique em <strong>Execute</strong>.</p>
       <div class="reference-actions">
         <a class="material-button material-button-outlined" href="index.html#exemplo">Ver exemplo cURL</a>
         <a class="material-button material-button-outlined" href="openapi.yaml" download>Baixar OpenAPI</a>
@@ -148,7 +148,7 @@
       const hints = {
         missing: 'Informe a chave de homologação em Authorize.',
         checking: 'Verificando a chave de API…',
-        unverified: 'Não foi possível confirmar a chave. Confira o ambiente e a chave em Authorize.',
+        unverified: 'Não foi possível confirmar a chave. Confira a chave em Authorize e a disponibilidade da verificação no gateway de stage.',
         unavailable: 'Selecione Stage (homologação) para testar no Swagger.'
       };
 
@@ -181,7 +181,7 @@
 
     if (typeof SwaggerUIBundle === 'function') {
       SwaggerUIBundle({
-        url: 'openapi.yaml?v=2.1.0-mapeamento',
+        url: 'openapi.yaml?v=2.1.0-verificacao',
         dom_id: '#swagger-ui',
         deepLinking: true,
         docExpansion: 'full',

@@ -20,6 +20,38 @@ tags:
     description: Sugestões de correspondência entre códigos da transportadora e o PROCEDA/OCOREN.
 paths:
   /v2/tracking/events:
+    head:
+      tags:
+        - Ocorrências de rastreamento
+      summary: Verifica a chave de API em homologação
+      operationId: verifyTrackingApiKey
+      description: |
+        O Swagger chama esta operação antes de liberar o teste e novamente antes
+        de enviar um POST. A resposta 204 confirma que a chave foi aceita.
+        A consulta não recebe corpo nem registra ocorrências.
+      servers:
+        - url: https://supply-api-gw.stage.arcocv.co
+          description: Stage (homologação)
+      parameters:
+        - name: Origin
+          in: header
+          required: true
+          description: Origem autorizada da documentação. O navegador envia este cabeçalho automaticamente.
+          schema:
+            type: string
+            example: https://arco-cv.github.io
+      responses:
+        '204':
+          description: Chave aceita. A resposta não tem corpo e não deve ser armazenada em cache.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                example: no-store
+        '401':
+          description: Chave de API ausente ou recusada.
+        '403':
+          description: Chave ou origem não autorizada.
     post:
       tags:
         - Ocorrências de rastreamento
