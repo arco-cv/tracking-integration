@@ -1,67 +1,53 @@
-# Exemplo Node.js - Integração Tracking Arco Educação
+# Exemplo Node.js — API de Rastreamento Arco (v2)
 
-Este exemplo mostra como enviar eventos de transporte para a API da Arco usando Node.js.
-
-## Como Usar
-
-### 1. Configure suas informações
-
-Abra o arquivo `example.js` e substitua os valores das variáveis no início do arquivo pelos seus dados reais:
-
-```javascript
-const ARCO_API_KEY = 'sua-chave-api-aqui'; // ← Substitua pela sua chave API
-const ARCO_ENV = 'test'; // ← Use 'test' para testes ou 'prod' para produção
-const TRANSPORTADORA_NOME = 'Sua Transportadora'; // ← Nome da sua transportadora
-const TRANSPORTADORA_CNPJ = '12345678000190'; // ← CNPJ da transportadora (14 dígitos)
-const REMETENTE_NOME = 'SAE'; // ← Nome do remetente
-const REMETENTE_CNPJ = '25174365000244'; // ← CNPJ do remetente (14 dígitos)
-```
-
-**Importante:** Você precisa solicitar a chave API enviando um e-mail para `geovaneprovin@arcoeducacao.com.br` informando o ambiente desejado (`test` ou `prod`).
-
-### 2. Execute o script
-
-```bash
-node example.js
-```
-
-### 3. Verifique o resultado
-
-Se tudo estiver correto, você verá uma mensagem de sucesso. Se houver erro, o script mostrará qual foi o problema.
+Script de referência que envia um evento de rastreamento para `POST /v2/tracking/events`, com validação de configuração, timeout e *retry* com *backoff* (somente para HTTP 5xx e falhas de rede).
 
 ## Requisitos
+Node.js 18 ou superior (usa `fetch` nativo). Sem dependências.
 
-- Node.js 18 ou superior instalado
-- Não precisa instalar nenhuma biblioteca adicional (usa apenas bibliotecas padrão)
+## Configuração (variáveis de ambiente)
 
-## Segurança em Produção
+| Variável | Obrigatória | Descrição |
+|---|---|---|
+| `ARCO_API_KEY` | sim | Chave de API do ambiente escolhido |
+| `TRANSPORTADORA_NOME` | sim | Nome da transportadora |
+| `TRANSPORTADORA_CNPJ` | sim | CNPJ (14 dígitos, somente números) |
+| `ARCO_ENV` | não | `stage` (padrão) ou `prod` |
+| `REMETENTE_NOME` | sim | Nome do remetente da NF de teste |
+| `REMETENTE_CNPJ` | sim | CNPJ cadastrado do remetente |
+| `NOTA_FISCAL` | sim | Número da NF de teste |
+| `ARCO_API_URL` | não | Endpoint oficial do ambiente selecionado ou mock HTTPS local com a chave fictícia `mock-key` |
+| `ARCO_RETRY` | não | Defina `1` para permitir até três tentativas em 5xx ou falha de rede |
 
-**⚠️ IMPORTANTE:** Para ambientes de produção, **não deixe a chave API diretamente no código**. Use uma das alternativas abaixo:
+> O valor legado `ARCO_ENV=test` continua aceito e equivale a `stage`.
 
-- **Variáveis de ambiente:** Configure as variáveis no sistema operacional ou servidor (ex: `process.env.ARCO_API_KEY`)
-- **Arquivo .env:** Use bibliotecas como `dotenv` para carregar variáveis de um arquivo `.env` (não faça commit deste arquivo)
-- **Gerenciadores de segredos:** Use serviços como AWS Secrets Manager, Azure Key Vault, ou similares
+Carregue a chave do cofre e substitua os valores ilustrativos pelos dados de stage. Os scripts enviam uma ocorrência de teste. Ative o retry somente se sua integração puder tratar duplicatas.
 
-O exemplo atual mostra as variáveis diretamente no código apenas para facilitar os testes. Em produção, sempre use métodos seguros para armazenar credenciais.
+## Como executar
+```bash
+export ARCO_API_KEY="sua-chave"
+export TRANSPORTADORA_NOME="TRANSPORTADORA EXEMPLO LTDA"
+export TRANSPORTADORA_CNPJ="12345678000190"
+export ARCO_ENV="stage"
+export REMETENTE_NOME="nome cadastrado"
+export REMETENTE_CNPJ="CNPJ cadastrado sem máscara"
+export NOTA_FISCAL="número da NF de teste"
+node example.js
+```
+Saída esperada: `[SUCESSO] Evento aceito (HTTP 202)`.
 
-## Problemas Comuns
+## Adaptando para produção
+- Substitua o payload de exemplo pelos dados reais da NF e dos eventos (as datas do exemplo são geradas na hora do envio).
+- Preencha `data_de_entrega` somente quando a entrega for concluída; antes disso, mantenha `null`.
+- Use apenas códigos PROCEDA/OCOREN (`00`–`99`), como string de 2 dígitos — veja [docs/ocoren_code_status.csv](../docs/ocoren_code_status.csv).
+- Guarde a chave de API em cofre de segredos; nunca em código ou logs.
+- Não repita automaticamente respostas `401` ou `422`: corrija a causa antes de reenviar.
 
-**Erro: "Missing required configuration"**
-- Verifique se você substituiu todos os valores no início do arquivo `example.js`
+## Erros comuns
+| HTTP | Causa provável | Ação |
+|---|---|---|
+| 401 | Chave ausente/inválida ou de outro ambiente | Conferir `ARCO_API_KEY` e `ARCO_ENV` |
+| 422 | Campo obrigatório ausente ou inválido | Datas com `Z`/offset, CNPJ com 14 dígitos, códigos `00`–`99` |
+| 500 / rede | Falha transitória | Verifique se o envio foi aceito antes de reenviar. Com retry ativo, o limite é de três tentativas. |
 
-**Erro: "Unauthorized" (401)**
-- Verifique se a chave API está correta
-- Confirme que você solicitou a chave para o ambiente correto (`test` ou `prod`)
-
-**Erro: "Unprocessable Entity" (422) ou outros erros**
-- Verifique se os CNPJs estão no formato correto (14 dígitos, sem pontos ou traços)
-- Verifique se todas as datas estão no formato ISO 8601 com timezone (ex: `2024-11-20T14:30:00-03:00`)
-- Verifique se os códigos PROCEDA/OCOREN são válidos (consulte a [tabela de códigos](https://arco-cv.github.io/tracking-integration))
-- Verifique se o campo `nota_fiscal` está preenchido
-- Verifique se o array `events` contém pelo menos um evento
-- Consulte a documentação completa: https://arco-cv.github.io/tracking-integration
-
-## Mais Informações
-
-- [Documentação Completa da API](https://arco-cv.github.io/tracking-integration)
-- [Códigos PROCEDA/OCOREN](https://arco-cv.github.io/tracking-integration#codigos-proceda-ocoren)
+Documentação completa: https://arco-cv.github.io/tracking-integration/

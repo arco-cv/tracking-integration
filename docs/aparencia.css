@@ -1,0 +1,95 @@
+@font-face {
+  font-family: "OpenAI Sans";
+  src: url("https://cdn.openai.com/common/fonts/openai-sans/v2/OpenAISans-Regular.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
+:root {
+  --font-text: "OpenAI Sans", "Segoe UI", system-ui, sans-serif;
+  --font-code: "SF Mono", SFMono-Regular, ui-monospace, Consolas, monospace;
+  color-scheme: light;
+  --surface: #fff;
+  --subtle: #f9f9f9;
+  --text: #0d0d0d;
+  --body-text: #383838;
+  --muted: #595959;
+  --interactive-border: #767676;
+  --line: rgba(13, 13, 13, .08);
+  --accent: #282828;
+  --accent-soft: rgba(13, 13, 13, .05);
+  --brand: #194f93;
+  --code-inline: #f3f3f3;
+  --success-surface: #e9f3ee;
+  --success-text: #23553f;
+  --warn-surface: #fff8ea;
+  --danger-surface: #fcf1f0;
+  --action-primary: #181818;
+  --action-on-primary: #fff;
+  --action-outline: rgba(13, 13, 13, .24);
+  --action-secondary: rgba(13, 13, 13, .08);
+  --action-hover: #282828;
+  --action-active: #383838;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --surface: #000;
+    --subtle: #181818;
+    --text: #fff;
+    --body-text: #dcdcdc;
+    --muted: #bdbdbd;
+    --interactive-border: #939393;
+    --line: rgba(255, 255, 255, .08);
+    --accent: #dcdcdc;
+    --accent-soft: rgba(255, 255, 255, .08);
+    --brand: #a3cbff;
+    --code-inline: #242424;
+    --success-surface: #1b3027;
+    --success-text: #a4dcc0;
+    --warn-surface: #332711;
+    --danger-surface: #361c1c;
+    --action-primary: #fff;
+    --action-on-primary: #0d0d0d;
+    --action-outline: rgba(255, 255, 255, .24);
+    --action-secondary: rgba(255, 255, 255, .08);
+    --action-hover: #ededed;
+    --action-active: #dcdcdc;
+  }
+}
+
+.material-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 18px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font: 600 .875rem/1.3 var(--font-text);
+  text-decoration: none;
+  text-align: center;
+}
+
+.material-button[hidden] { display: none; }
+
+.material-button-filled {
+  color: var(--action-on-primary);
+  background: var(--action-primary);
+}
+
+.material-button-filled:hover { background: var(--action-hover); }
+.material-button-filled:active { background: var(--action-active); }
+
+.material-button-outlined {
+  color: var(--text);
+  background: transparent;
+  border-color: var(--interactive-border);
+}
+
+.material-button-outlined:hover { background: var(--action-secondary); }
+.material-button-outlined:active { background: var(--line); }
+
+.swagger-ui .btn { border-radius: 999px; min-height: 44px; font-family: var(--font-text); }

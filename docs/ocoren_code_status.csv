@@ -52,7 +52,7 @@ codigo,descricao
 50,Greve nacional (Greve Geral)
 51,Mercadoria Vencida (Data de Validade Expirada)
 52,Mercadoria Redespachada (Entregue para Redespacho)
-53,Mercadoria não foi Embarcada, Permanecendo na Origem
+53,"Mercadoria não foi Embarcada, Permanecendo na Origem"
 54,Mercadoria Embarcada sem Conhecimento/Conhecimento não Embarcado
 55,Endereço de Transportadora de Redespacho não Localizado/Informado
 56,Cliente não Aceita Mercadoria com Pagamento de Reembolso
@@ -87,7 +87,7 @@ codigo,descricao
 85,Apreensão Fiscal da Mercadoria
 86,Excesso de Carga/Peso
 87,Férias Coletivas
-88,Recusado, aguardando negociação
+88,"Recusado, aguardando negociação"
 89,Aguardando refaturamento das mercadorias
 90,Recusado pelo Redespachante
 91,Entrega Programada

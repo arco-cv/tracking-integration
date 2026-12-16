@@ -1,0 +1,340 @@
+openapi: 3.0.3
+info:
+  title: API de Rastreamento Arco — Ocorrências de Transporte
+  version: 2.1.0
+  description: |
+    Recebe ocorrências de rastreamento enviadas por transportadoras (padrão PROCEDA/OCOREN).
+    O processamento é assíncrono: `202` confirma o recebimento.
+servers:
+  - url: https://supply-api-gw.stage.arcocv.co
+    description: Stage (homologação)
+    x-swagger-key-check: true
+  - url: https://tracking.arcoeducacao.com.br
+    description: Produção
+security:
+  - ApiKeyAuth: []
+tags:
+  - name: Ocorrências de rastreamento
+    description: Envio de ocorrências vinculadas a uma Nota Fiscal.
+  - name: Mapeamento de ocorrências
+    description: Sugestões de correspondência entre códigos da transportadora e o PROCEDA/OCOREN.
+paths:
+  /v2/tracking/events:
+    head:
+      tags:
+        - Ocorrências de rastreamento
+      summary: Verifica a chave de API em homologação
+      operationId: verifyTrackingApiKey
+      description: |
+        O Swagger chama esta operação antes de liberar o teste e novamente antes
+        de enviar um POST. A resposta 204 confirma que a chave foi aceita.
+        A consulta não recebe corpo nem registra ocorrências.
+      servers:
+        - url: https://supply-api-gw.stage.arcocv.co
+          description: Stage (homologação)
+      parameters:
+        - name: Origin
+          in: header
+          required: true
+          description: Origem autorizada da documentação. O navegador envia este cabeçalho automaticamente.
+          schema:
+            type: string
+            example: https://arco-cv.github.io
+      responses:
+        '204':
+          description: Chave aceita. A resposta não tem corpo e não deve ser armazenada em cache.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                example: no-store
+        '401':
+          description: Chave de API ausente ou recusada.
+        '403':
+          description: Chave ou origem não autorizada.
+    post:
+      tags:
+        - Ocorrências de rastreamento
+      summary: Envia as ocorrências de uma Nota Fiscal
+      operationId: postTrackingEvents
+      description: |
+        Envie uma Nota Fiscal por requisição, com o status atual e o histórico de ocorrências.
+        Use a chave de homologação no cabeçalho `x-api-key` ao testar em stage.
+        Envie códigos PROCEDA/OCOREN. A Arco faz a conversão interna.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TrackingRequest'
+            examples:
+              chegadaAoDestino:
+                summary: Chegada à filial de destino
+                value:
+                  data_geracao_evento: '2025-09-19T12:34:56-03:00'
+                  transportadora: TRANSPORTADORA EXEMPLO LTDA
+                  cnpj_transportadora: '12345678000190'
+                  nota_fiscal: '123456'
+                  emissao_conhecimento: '2025-09-15T10:20:30-03:00'
+                  remetente: { nome: REMETENTE EXEMPLO, cnpj: '98765432000100' }
+                  previsao_de_entrega: '2025-09-19T18:00:00-03:00'
+                  data_de_entrega: null
+                  status: CHEGADA NA CIDADE OU FILIAL DE DESTINO
+                  codigo_status: '98'
+                  events:
+                    - { data_hora: '2025-09-15T14:00:00-03:00', codigo: '00', descricao_codigo: Processo de Transporte já Iniciado, descricao: Mercadoria coletada no remetente }
+                    - { data_hora: '2025-09-18T08:15:00-03:00', codigo: '98', descricao_codigo: Chegada na cidade ou filial de destino, descricao: Mercadoria chegou à filial de destino }
+      responses:
+        '202':
+          description: Accepted — recebido; será processado de forma assíncrona.
+          headers:
+            X-Transaction-ID:
+              description: Identificador para rastrear o recebimento.
+              schema: { type: string }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message: { type: string }
+        '401':
+          description: Unauthorized — chave de API ausente ou inválida.
+        '403':
+          description: Acesso recusado pelo gateway. Confira a rota e o acesso ao ambiente.
+        '422':
+          description: Unprocessable Entity — campo obrigatório ausente ou valor inválido.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationError'
+        '500':
+          description: Internal Server Error — falha inesperada durante a recepção.
+        '503':
+          description: Endpoint temporariamente indisponível.
+  /v2/tracking/occurrence-mappings/suggestions:
+    post:
+      tags:
+        - Mapeamento de ocorrências
+      summary: Sugere códigos PROCEDA para ocorrências da transportadora
+      operationId: suggestOccurrenceMappings
+      description: |
+        Envie de 1 a 100 ocorrências como JSON. O código original deve ser texto e é
+        devolvido sem alterações. A sugestão usa a descrição de origem para buscar
+        um rótulo PROCEDA/OCOREN equivalente, ignorando diferenças de caixa,
+        acentuação, pontuação e espaçamento. Correspondências parciais, casos
+        ambíguos e descrições sem correspondência segura exigem revisão.
+        A operação não cadastra nem envia ocorrências.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OccurrenceMappingRequest'
+            example:
+              ocorrencias:
+                - { codigo_origem: '001', descricao_origem: Entrega realizada normalmente }
+                - { codigo_origem: '002', descricao_origem: Entrega realizada }
+                - { codigo_origem: '40', descricao_origem: Em rota }
+                - { codigo_origem: 'A09', descricao_origem: Aeroporto fechado }
+      responses:
+        '200':
+          description: Lista analisada. Cada entrada tem um resultado, na ordem original.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OccurrenceMappingResponse'
+              example:
+                resultados:
+                  - codigo_origem: '001'
+                    descricao_origem: Entrega realizada normalmente
+                    situacao: SUGERIDO
+                    sugestao: { codigo_proceda: '01', descricao_proceda: Entrega Realizada Normalmente }
+                  - codigo_origem: '002'
+                    descricao_origem: Entrega realizada
+                    situacao: REVISAO_MANUAL
+                    sugestao: null
+                    motivo_codigo: CORRESPONDENCIA_PARCIAL
+                    motivo: Um código PROCEDA corresponde parcialmente à descrição e precisa de confirmação.
+                    candidatos:
+                      - { codigo_proceda: '01', descricao_proceda: Entrega Realizada Normalmente }
+                  - codigo_origem: '40'
+                    descricao_origem: Em rota
+                    situacao: REVISAO_MANUAL
+                    sugestao: null
+                    motivo_codigo: SEM_CORRESPONDENCIA
+                    motivo: Não foi encontrada uma correspondência segura no PROCEDA para esta descrição.
+                  - codigo_origem: 'A09'
+                    descricao_origem: Aeroporto fechado
+                    situacao: REVISAO_MANUAL
+                    sugestao: null
+                    motivo_codigo: AMBIGUIDADE
+                    motivo: Mais de um código PROCEDA é plausível para esta descrição.
+                    candidatos:
+                      - { codigo_proceda: '40', descricao_proceda: Aeroporto fechado na origem }
+                      - { codigo_proceda: '48', descricao_proceda: Aeroporto fechado no destino }
+        '401':
+          description: Chave de API ausente ou inválida.
+        '403':
+          description: Acesso recusado pelo gateway. Confira a chave e o ambiente.
+        '422':
+          description: O JSON ou os campos da lista não atendem ao contrato.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationError'
+        '500':
+          description: Falha inesperada ao analisar o mapeamento.
+components:
+  securitySchemes:
+    ApiKeyAuth:
+      type: apiKey
+      in: header
+      name: x-api-key
+  schemas:
+    SourceOccurrence:
+      type: object
+      additionalProperties: false
+      required: [codigo_origem, descricao_origem]
+      properties:
+        codigo_origem: { type: string, minLength: 1, maxLength: 64, pattern: '\S', example: '001' }
+        descricao_origem: { type: string, minLength: 1, maxLength: 256, pattern: '\S', example: Entrega realizada normalmente }
+    OccurrenceMappingRequest:
+      type: object
+      additionalProperties: false
+      required: [ocorrencias]
+      properties:
+        ocorrencias:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/SourceOccurrence'
+    ProcedaMappingCandidate:
+      type: object
+      required: [codigo_proceda, descricao_proceda]
+      properties:
+        codigo_proceda:
+          $ref: '#/components/schemas/Codigo'
+        descricao_proceda: { type: string }
+    OccurrenceMappingResult:
+      type: object
+      required: [codigo_origem, descricao_origem, situacao, sugestao]
+      properties:
+        codigo_origem: { type: string }
+        descricao_origem: { type: string }
+        situacao: { type: string, enum: [SUGERIDO, REVISAO_MANUAL] }
+        sugestao:
+          type: object
+          nullable: true
+          description: Código sugerido. Fica nulo quando a situação é REVISAO_MANUAL.
+          required: [codigo_proceda, descricao_proceda]
+          properties:
+            codigo_proceda:
+              $ref: '#/components/schemas/Codigo'
+            descricao_proceda: { type: string }
+        motivo_codigo:
+          type: string
+          enum: [SEM_CORRESPONDENCIA, CORRESPONDENCIA_PARCIAL, AMBIGUIDADE]
+          description: Preenchido nos casos de revisão manual.
+        motivo: { type: string, description: Motivo da revisão manual. }
+        candidatos:
+          type: array
+          description: Candidatos para revisão quando o motivo é CORRESPONDENCIA_PARCIAL ou AMBIGUIDADE.
+          items:
+            $ref: '#/components/schemas/ProcedaMappingCandidate'
+    OccurrenceMappingResponse:
+      type: object
+      required: [resultados]
+      properties:
+        resultados:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/OccurrenceMappingResult'
+    ValidationError:
+      type: object
+      required: [message, documentation, errors]
+      properties:
+        message: { type: string, example: Erro de validação }
+        documentation: { type: string, format: uri }
+        errors:
+          type: array
+          items:
+            type: object
+            required: [loc, type, msg]
+            properties:
+              loc:
+                type: array
+                items:
+                  oneOf:
+                    - { type: string }
+                    - { type: integer }
+              type: { type: string }
+              msg: { type: string }
+              input: {}
+    Codigo:
+      type: string
+      pattern: '^[0-9]{2}$'
+      description: Código PROCEDA/OCOREN (00–99), string de 2 dígitos.
+      example: '01'
+    DateTimeTZ:
+      type: string
+      format: date-time
+      pattern: '^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(Z|[+-]\d{2}:\d{2})$'
+      description: ISO 8601 com fuso explícito (`Z` ou `±HH:MM`). Valores sem fuso são rejeitados.
+      example: '2025-09-19T12:34:56-03:00'
+    Cnpj:
+      type: string
+      pattern: '^[0-9]{14}$'
+      description: 14 dígitos, somente números.
+      example: '12345678000190'
+    TrackingRequest:
+      type: object
+      required: [data_geracao_evento, transportadora, cnpj_transportadora, nota_fiscal, emissao_conhecimento, remetente, status, codigo_status, events]
+      properties:
+        data_geracao_evento:
+          description: Data e hora em que a transportadora gerou a mensagem.
+          allOf: [{ $ref: '#/components/schemas/DateTimeTZ' }]
+        transportadora: { type: string, description: Nome da transportadora, example: TRANSPORTADORA EXEMPLO LTDA }
+        cnpj_transportadora: { $ref: '#/components/schemas/Cnpj' }
+        nota_fiscal: { type: string, minLength: 1, description: Número da Nota Fiscal como texto. O ST normaliza zeros à esquerda na busca., example: '123456' }
+        emissao_conhecimento:
+          description: Data e hora de emissão do CT-e.
+          allOf: [{ $ref: '#/components/schemas/DateTimeTZ' }]
+        remetente:
+          type: object
+          description: Dados cadastrados do remetente da Nota Fiscal.
+          required: [nome, cnpj]
+          properties:
+            nome: { type: string, example: REMETENTE EXEMPLO }
+            cnpj: { $ref: '#/components/schemas/Cnpj' }
+        previsao_de_entrega:
+          type: string
+          format: date-time
+          pattern: '^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(Z|[+-]\d{2}:\d{2})$'
+          nullable: true
+          description: Data e hora estimada da entrega.
+        data_de_entrega:
+          type: string
+          format: date-time
+          pattern: '^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(Z|[+-]\d{2}:\d{2})$'
+          nullable: true
+          description: Somente quando a entrega for concluída.
+        status: { type: string, description: Descrição legível do status atual da NF, example: CHEGADA NA CIDADE OU FILIAL DE DESTINO }
+        codigo_status: { $ref: '#/components/schemas/Codigo' }
+        events:
+          type: array
+          minItems: 1
+          description: Histórico de ocorrências da NF desde a coleta até o status atual.
+          items:
+            type: object
+            required: [data_hora, codigo, descricao]
+            properties:
+              data_hora:
+                description: Data e hora em que o evento ocorreu.
+                allOf: [{ $ref: '#/components/schemas/DateTimeTZ' }]
+              codigo: { $ref: '#/components/schemas/Codigo' }
+              descricao_codigo: { type: string, nullable: true, description: Rótulo textual do código (opcional). }
+              descricao: { type: string, description: Descrição legível da ocorrência }

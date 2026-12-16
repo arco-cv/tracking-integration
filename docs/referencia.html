@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Referência da API de Rastreamento Arco</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/swagger-ui-dist@5.36.0/swagger-ui.css"
+        integrity="sha384-z/AtSaOHGn5MJ5auAHXUypohywlIWLBZo1jeGmhdpVIbCnFhxAH92cwdV41oyINc" crossorigin="anonymous">
+  <link rel="preload" href="https://cdn.openai.com/common/fonts/openai-sans/v2/OpenAISans-Regular.woff2" as="font" type="font/woff2" crossorigin="">
+<style>
+    body { margin: 0; color: var(--text); background: var(--surface); font-family: var(--font-text); }
+    header { background: var(--surface); border-bottom: 1px solid var(--line); }
+    nav, .reference-intro { max-width: 1080px; margin: 0 auto; padding: 16px 24px; }
+    nav { display: flex; gap: 10px 22px; flex-wrap: wrap; }
+    a { color: var(--accent); }
+    nav a { color: var(--accent); font-weight: 500; text-underline-offset: .2em; }
+    .reference-intro p { color: var(--body-text); line-height: 1.6; max-width: 72ch; margin: 0 0 16px; }
+    .reference-intro .reference-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+    #swagger-ui { max-width: 1128px; margin: 0 auto 40px; }
+    .swagger-ui :is(.info .title, .opblock-summary-description, .opblock-section-header h4, .renderedMarkdown p) {
+      font-family: var(--font-text);
+    }
+    .swagger-ui .info .title { font-size: 1.875rem; font-weight: 600; letter-spacing: -.025em; }
+    .swagger-ui :is(code, pre, .opblock-summary-path) { font-family: var(--font-code); }
+    .swagger-ui .try-out.swagger-key-check {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 6px;
+      min-width: 0;
+    }
+    .swagger-ui .swagger-key-check small {
+      max-width: min(100%, 32ch);
+      color: var(--body-text);
+      text-align: right;
+    }
+  </style>
+<link rel="stylesheet" href="aparencia.css">
+</head>
+<body>
+  <header>
+    <nav aria-label="Navegação da documentação">
+      <a href="index.html#inicio-rapido">Início rápido</a>
+      <a href="index.html#codigos">Códigos PROCEDA/OCOREN</a>
+      <a href="index.html#respostas">Respostas e erros</a>
+      <a href="index.html#suporte">Suporte</a>
+    </nav>
+  </header>
+  <main aria-label="Referência da API">
+    <div class="reference-intro">
+      <p>Para testar um envio ou consultar o de/para, selecione Stage (homologação) e informe a chave <code>x-api-key</code> em <strong>Authorize</strong>. O Swagger libera <strong>Try it out</strong> quando o gateway retorna <code>204</code> para <code>HEAD /v2/tracking/events</code>. Preencha os dados e clique em <strong>Execute</strong>.</p>
+      <div class="reference-actions">
+        <a class="material-button material-button-outlined" href="index.html#exemplo">Ver exemplo cURL</a>
+        <a class="material-button material-button-outlined" href="openapi.yaml" download>Baixar OpenAPI</a>
+      </div>
+    </div>
+    <div id="swagger-ui">
+      <p class="reference-intro" role="status">Se a referência não carregar, consulte o <a href="openapi.yaml">arquivo OpenAPI</a>.</p>
+    </div>
+  </main>
+  <script src="https://cdn.jsdelivr.net/npm/swagger-ui-dist@5.36.0/swagger-ui-bundle.js"
+          integrity="sha384-fUpRgC19yPykTqzdrUbdAg8NTiu16NEKf9U12J+IJWCg8/1mEI8f2+PEIz60Wyd+" crossorigin="anonymous"></script>
+  <script>
+    const colorScheme = window.matchMedia('(prefers-color-scheme: dark)');
+    function updateSwaggerTheme() {
+      document.documentElement.classList.toggle('dark-mode', colorScheme.matches);
+    }
+    updateSwaggerTheme();
+    colorScheme.addEventListener('change', updateSwaggerTheme);
+
+    const trackingPath = '/v2/tracking/events';
+    const mappingPath = '/v2/tracking/occurrence-mappings/suggestions';
+
+    async function verifyApiKey(url, key) {
+      if (typeof key !== 'string' || !key.trim()) return false;
+      try {
+        const response = await fetch(url, {
+          method: 'HEAD',
+          headers: { 'x-api-key': key },
+          cache: 'no-store',
+          redirect: 'error',
+          signal: AbortSignal.timeout(10000)
+        });
+        return response.status === 204;
+      } catch {
+        return false;
+      }
+    }
+
+    async function verifyBeforeSending(request) {
+      if (request.method?.toUpperCase() !== 'POST') return request;
+      const url = new URL(request.url);
+      if (url.pathname !== trackingPath && url.pathname !== mappingPath) return request;
+      const key = Object.entries(request.headers ?? {}).find(
+        ([name]) => name.toLowerCase() === 'x-api-key'
+      )?.[1];
+      if (!await verifyApiKey(new URL(trackingPath, url), key)) {
+        throw new Error('Não foi possível confirmar a chave de API neste ambiente. Confira a chave e tente novamente.');
+      }
+      return request;
+    }
+
+    function requireApiKey(system) {
+      const { React, getStore, authSelectors, oas3Selectors, specSelectors } = system;
+      const listeners = new Set();
+      let currentKey;
+      let currentServer;
+      let verification = 0;
+      let status = 'missing';
+
+      function setStatus(next) {
+        status = next;
+        listeners.forEach(listener => listener());
+      }
+
+      function subscribe(listener) {
+        listeners.add(listener);
+        return () => listeners.delete(listener);
+      }
+
+      function useKeyStatus() {
+        return React.useSyncExternalStore(subscribe, () => status);
+      }
+
+      function checkAuthorization() {
+        const servers = specSelectors.specJson().get('servers');
+        const selected = oas3Selectors.selectedServer();
+        const server = selected ? servers?.find(item => item.get('url') === selected) : servers?.first();
+        const key = authSelectors.authorized().getIn(['ApiKeyAuth', 'value']);
+        if (server === currentServer && key === currentKey) return;
+        currentServer = server;
+        currentKey = key;
+        const check = ++verification;
+        if (!server?.get('x-swagger-key-check')) {
+          setStatus('unavailable');
+        } else if (typeof key !== 'string' || !key.trim()) {
+          setStatus('missing');
+        } else {
+          setStatus('checking');
+          verifyApiKey(new URL(trackingPath, server.get('url')), key).then(valid => {
+            if (check === verification) {
+              setStatus(valid ? 'valid' : 'unverified');
+            }
+          });
+        }
+      }
+
+      const hints = {
+        missing: 'Informe a chave de homologação em Authorize.',
+        checking: 'Verificando a chave de API…',
+        unverified: 'Não foi possível confirmar a chave. Confira a chave em Authorize e a disponibilidade da verificação no gateway de stage.',
+        unavailable: 'Selecione Stage (homologação) para testar no Swagger.'
+      };
+
+      return {
+        wrapComponents: {
+          TryItOutButton: Original => function TryItOutButton(props) {
+            const keyStatus = useKeyStatus();
+            React.useEffect(() => {
+              checkAuthorization();
+              return getStore().subscribe(checkAuthorization);
+            }, []);
+            if (keyStatus === 'valid') {
+              return React.createElement(Original, props);
+            }
+            return React.createElement('div', { className: 'try-out swagger-key-check' },
+              props.enabled ? React.createElement(Original, props) : React.createElement('button', {
+                className: 'btn try-out__btn',
+                type: 'button',
+                disabled: true
+              }, 'Try it out'),
+              React.createElement('small', { role: 'status' }, hints[keyStatus]));
+          },
+          execute: Original => function Execute(props) {
+            const keyStatus = useKeyStatus();
+            return React.createElement(Original, { ...props, disabled: props.disabled || keyStatus !== 'valid' });
+          }
+        }
+      };
+    }
+
+    if (typeof SwaggerUIBundle === 'function') {
+      SwaggerUIBundle({
+        url: 'openapi.yaml?v=2.1.0-verificacao',
+        dom_id: '#swagger-ui',
+        deepLinking: true,
+        docExpansion: 'full',
+        supportedSubmitMethods: ['post'],
+        plugins: [requireApiKey],
+        requestInterceptor: verifyBeforeSending,
+        validatorUrl: null,
+        persistAuthorization: false
+      });
+    }
+  </script>
+</body>
+</html>
