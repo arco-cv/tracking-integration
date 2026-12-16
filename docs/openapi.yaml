@@ -122,8 +122,9 @@ paths:
         Envie de 1 a 100 ocorrências como JSON. O código original deve ser texto e é
         devolvido sem alterações. A sugestão usa a descrição de origem para buscar
         um rótulo PROCEDA/OCOREN equivalente, ignorando diferenças de caixa,
-        acentuação, pontuação e espaçamento. Casos ambíguos ou sem correspondência
-        segura exigem revisão. A operação não cadastra nem envia ocorrências.
+        acentuação, pontuação e espaçamento. Correspondências parciais, casos
+        ambíguos e descrições sem correspondência segura exigem revisão.
+        A operação não cadastra nem envia ocorrências.
       requestBody:
         required: true
         content:
@@ -133,6 +134,7 @@ paths:
             example:
               ocorrencias:
                 - { codigo_origem: '001', descricao_origem: Entrega realizada normalmente }
+                - { codigo_origem: '002', descricao_origem: Entrega realizada }
                 - { codigo_origem: '40', descricao_origem: Em rota }
                 - { codigo_origem: 'A09', descricao_origem: Aeroporto fechado }
       responses:
@@ -148,6 +150,14 @@ paths:
                     descricao_origem: Entrega realizada normalmente
                     situacao: SUGERIDO
                     sugestao: { codigo_proceda: '01', descricao_proceda: Entrega Realizada Normalmente }
+                  - codigo_origem: '002'
+                    descricao_origem: Entrega realizada
+                    situacao: REVISAO_MANUAL
+                    sugestao: null
+                    motivo_codigo: CORRESPONDENCIA_PARCIAL
+                    motivo: Um código PROCEDA corresponde parcialmente à descrição e precisa de confirmação.
+                    candidatos:
+                      - { codigo_proceda: '01', descricao_proceda: Entrega Realizada Normalmente }
                   - codigo_origem: '40'
                     descricao_origem: Em rota
                     situacao: REVISAO_MANUAL
@@ -225,12 +235,12 @@ components:
             descricao_proceda: { type: string }
         motivo_codigo:
           type: string
-          enum: [SEM_CORRESPONDENCIA, AMBIGUIDADE]
+          enum: [SEM_CORRESPONDENCIA, CORRESPONDENCIA_PARCIAL, AMBIGUIDADE]
           description: Preenchido nos casos de revisão manual.
         motivo: { type: string, description: Motivo da revisão manual. }
         candidatos:
           type: array
-          description: Correspondências possíveis quando o motivo é AMBIGUIDADE.
+          description: Candidatos para revisão quando o motivo é CORRESPONDENCIA_PARCIAL ou AMBIGUIDADE.
           items:
             $ref: '#/components/schemas/ProcedaMappingCandidate'
     OccurrenceMappingResponse:
